@@ -1,0 +1,3 @@
+@echo off
+echo Starting StayNest Backend...
+.\mvnw.cmd spring-boot:run
