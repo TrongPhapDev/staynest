@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: staynest
+  datasource:
+    url: jdbc:mysql://localhost:3306/staynest
+    username: root
+    password: sapassword
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 5MB
+
+
+jwt:
+  secret: hoidanitjwtsecretkeyHS256hoidanitjwtsecretkeyHS256hoidanitjwt
+  expiration: 86400000
+  access-token-expiration: 900000 # 15 minutes (in ms)
+  refresh-token-expiration: 259200000 # 3 days (in ms)
+
+app:
+  seed-data: true
+  upload:
+    base-dir: ./uploads
+    max-file-size: 5242880
+    allowed-extensions:
+      - jpg
+      - jpeg
+      - png
+      - gif
+      - webp
+    allowed-folders:
+      - avatars
+      - properties
+      - rooms
