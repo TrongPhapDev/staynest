@@ -12,7 +12,7 @@ spring:
     show-sql: true
 
 jwt:
-  secret: hoidanitjwtsecretkeyHS256hoidanitjwtsecretkeyHS256hoidanitjwt
+  secret: staynestsecretkeyHS256staynestjwtsecretkeyHS256staynestsecret
   expiration: 86400000
   access-token-expiration: 900000
   refresh-token-expiration: 259200000
