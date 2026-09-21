@@ -17,7 +17,7 @@ spring:
 
 
 jwt:
-  secret: hoidanitjwtsecretkeyHS256hoidanitjwtsecretkeyHS256hoidanitjwt
+  secret: staynestsecretkeyHS256staynestjwtsecretkeyHS256staynestsecret
   expiration: 86400000
   access-token-expiration: 900000 # 15 minutes (in ms)
   refresh-token-expiration: 259200000 # 3 days (in ms)
