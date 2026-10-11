@@ -1,4 +1,4 @@
-﻿package vn.staynest.feature.payment;
+package vn.staynest.feature.payment;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

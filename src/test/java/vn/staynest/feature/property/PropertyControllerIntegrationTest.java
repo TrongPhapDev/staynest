@@ -1,4 +1,4 @@
-﻿package vn.staynest.feature.property;
+package vn.staynest.feature.property;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

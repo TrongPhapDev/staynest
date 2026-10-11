@@ -1,4 +1,4 @@
-﻿package vn.staynest.feature.user;
+package vn.staynest.feature.user;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

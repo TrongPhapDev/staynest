@@ -1,4 +1,4 @@
-Review the code changes in this PR. Check every item below — flag violations clearly.
+Review the code changes in this PR. Check every applicable item below — flag violations clearly. Read `docs/PROJECT-RULES.md` and use the routing table in `docs/README.md`; load only changed modules and relevant design sections. Review feedback does not authorize rewriting production files.
 
 ## Architecture
 - [ ] Controller only receives request → calls service → returns response (no business logic)
@@ -24,7 +24,7 @@ Review the code changes in this PR. Check every item below — flag violations c
 - [ ] All custom exceptions extend AppException
 - [ ] Controller does NOT have try/catch — GlobalExceptionHandler handles it
 - [ ] 404 cases throw ResourceNotFoundException
-- [ ] Duplicate/conflict cases throw InvalidRequestException
+- [ ] Duplicate/conflict cases follow the documented exception and HTTP 409 contract
 
 ## Security
 - [ ] No hardcoded secrets or config values
@@ -50,7 +50,7 @@ Review the code changes in this PR. Check every item below — flag violations c
 - [ ] No sensitive data in logs
 
 ## Convention
-- [ ] Class naming follows PROJECT-RULES.md (Controller, Service, ServiceImpl, Repository, etc.)
+- [ ] Class naming follows `docs/system/CODING_CONVENTIONS.md` (Controller, Service, ServiceImpl, Repository, etc.)
 - [ ] Method naming follows convention (controller: HTTP verb, service: business action)
 - [ ] Variables are camelCase, constants are UPPER_SNAKE_CASE
 - [ ] Feature package structure: controller + service + serviceImpl + repository + entity + dto/
@@ -58,8 +58,8 @@ Review the code changes in this PR. Check every item below — flag violations c
 ## Documentation
 - [ ] If new feature: CONTEXT.md created inside feature package
 - [ ] If logic changed: CONTEXT.md updated (add Refactor Log entry, don't overwrite)
-- [ ] If new endpoint: docs/API_SPEC.md updated
-- [ ] If schema changed: docs/DATABASE.md updated
+- [ ] If new endpoint: affected section of docs/system/API_SPEC.md updated
+- [ ] If schema changed: docs/system/DATABASE.md and related business rules/acceptance cases updated
 
 ## Summary
 After checking, provide:

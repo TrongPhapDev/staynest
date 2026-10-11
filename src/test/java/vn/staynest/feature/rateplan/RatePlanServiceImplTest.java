@@ -1,4 +1,4 @@
-﻿package vn.staynest.feature.rateplan;
+package vn.staynest.feature.rateplan;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

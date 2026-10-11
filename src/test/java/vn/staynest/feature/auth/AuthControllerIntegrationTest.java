@@ -1,4 +1,4 @@
-﻿package vn.staynest.feature.auth;
+package vn.staynest.feature.auth;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

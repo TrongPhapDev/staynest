@@ -1,13 +1,5 @@
-# Project: STAYNEST-BACKEND
+# StayNest
 
-StayNest — Mini OTA Booking System — RESTful API built with Spring Boot 4, Spring Security 7,
-JWT authentication via oauth2-resource-server.
+For a coding guidance session, read `docs/README.md` and `docs/PROJECT-RULES.md` unless already in context. Default to coaching the user to write code; a direct request to implement or edit overrides that default within its scope.
 
-## Read Before Coding
-- **Coding conventions**: `docs/PROJECT-RULES.md` — read this FIRST, follow strictly
-- **Current progress**: `docs/PROJECT-STATUS.md` — know where we are before starting
-- **Architecture**: `docs/ARCHITECTURE.md`
-- **API endpoints**: `docs/API_SPEC.md`
-- **Database schema**: `docs/DATABASE.md`
-- **Why decisions were made**: `docs/decisions/`
-- **Module context**: each feature has `CONTEXT.md` — read before modifying that module
+Read `docs/PROJECT-STATUS.md` only for progress or task selection. Load relevant sections of `docs/system/`, `docs/learning/` and module source on demand; do not load all documents, tutorials or the Word file at session start.

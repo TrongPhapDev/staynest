@@ -1,4 +1,4 @@
-﻿package vn.staynest.feature.availability;
+package vn.staynest.feature.availability;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

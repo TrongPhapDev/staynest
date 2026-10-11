@@ -1,4 +1,4 @@
-﻿package vn.staynest.feature.cancellationpolicy;
+package vn.staynest.feature.cancellationpolicy;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

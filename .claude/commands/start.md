@@ -1,14 +1,16 @@
-Start of a new coding session. Read context before doing anything.
+Start a coding guidance session. Load only the context needed for the user's task.
 
 ## Read These (always)
-- Read `CLAUDE.md` → project overview and file references
-- Read `docs/PROJECT-STATUS.md` → current progress, warnings, next tasks
+- Read `docs/README.md` and `docs/PROJECT-RULES.md` unless already in context.
+- Read `docs/PROJECT-STATUS.md` for this progress briefing; distinguish the dated snapshot from verified current implementation.
 
 ## Read These (only when needed)
-- `docs/PROJECT-RULES.md` → ONLY if this is your first session OR you're about to write/modify code
-- `docs/ARCHITECTURE.md` → ONLY if task involves cross-module work or new feature
-- `docs/DATABASE.md` → ONLY if task involves entity/schema changes
-- `docs/API_SPEC.md` → ONLY if task involves endpoints
+- Use the routing table in `docs/README.md`; locate headings and read relevant sections, not entire files.
+- `docs/system/ARCHITECTURE.md` → relevant module/transaction boundary for cross-module work.
+- `docs/system/DATABASE.md` → affected tables and related constraints for entity/schema changes.
+- `docs/system/API_SPEC.md` → relevant endpoint plus necessary common conventions.
+- `docs/system/IMPLEMENTATION_CHECKLIST.md` → relevant module only if detailed progress is needed.
+- `docs/learning/AI_GUIDE.md` → relevant test example or detailed teaching format only when needed.
 
 ## After Reading, Tell Me
 1. What was last completed
@@ -17,4 +19,4 @@ Start of a new coding session. Read context before doing anything.
 4. Suggested next task
 
 ## Then Wait
-Do NOT start coding. Wait for me to confirm or change the task.
+If I only asked for this briefing, wait for my task. If I already specified a task, continue guiding that task within its scope; do not ask me to confirm it again.

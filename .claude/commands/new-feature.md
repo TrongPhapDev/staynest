@@ -1,11 +1,10 @@
-Create a new feature module. Follow these steps in exact order.
+Guide me through a new feature module in the order below. In default learning mode, these are steps for me to implement; give purpose, hints and verification rather than writing production files. Implement/edit only when I explicitly request it, per `docs/PROJECT-RULES.md`.
 
 ## Step 1: Understand Context
-- Read `CLAUDE.md` → follow links to PROJECT-RULES.md
-- Read `docs/ARCHITECTURE.md` → understand where this feature fits
-- Read `docs/DATABASE.md` → check if entity/table already exists
-- Read `docs/API_SPEC.md` → check if endpoints are already defined
-- Ask me if anything is unclear before writing code
+- Read `docs/README.md` and `docs/PROJECT-RULES.md` unless already in context.
+- Use the routing table and search headings; read only this feature's sections in `docs/system/ARCHITECTURE.md`, `docs/system/BUSINESS_RULES.md`, `docs/system/DATABASE.md`, `docs/system/API_SPEC.md`, `docs/system/CODING_CONVENTIONS.md` and `docs/system/TEST_SCENARIOS.md` as relevant.
+- Read affected module source and its CONTEXT.md if present; do not assume every module has one.
+- Clarify only missing requirements that block a correct implementation; continue independent work meanwhile.
 
 ## Step 2: Create Package Structure
 ```
@@ -65,7 +64,7 @@ Required test cases per endpoint:
 - **POST**: 201 success, 400 validation error, 409 duplicate, 401 unauthorized
 - **GET /{id}**: 200 success, 404 not found, 401 unauthorized
 - **GET (list)**: 200 with pagination
-- **PUT**: 200 success, 400 validation, 404 not found
+- **PATCH / command endpoint**: use this endpoint's documented method/status; test validation, state and ownership
 - **DELETE**: 200 success, 404 not found
 
 Verify: status code, response body structure (statusCode, data, message), content type.
@@ -78,21 +77,21 @@ Verify: status code, response body structure (statusCode, data, message), conten
 ## Step 5: Follow These Rules
 - Constructor injection only (private final + explicit constructor)
 - Controller injects Service interface, not ServiceImpl
-- All responses wrapped in `ApiResponse<T>`
+- JSON responses wrapped in `ApiResponse<T>`; gateway ACK and file download follow their protocol exceptions
 - `@Valid` on every `@RequestBody`
 - `FetchType.LAZY` on all relationships
 - Custom exceptions (ResourceNotFoundException, InvalidRequestException)
 - No entity returned from controller — always DTO
 
 ## Step 6: Update Documentation
-- Update `docs/API_SPEC.md` with new endpoints
-- Update `docs/DATABASE.md` if new table/columns added
+- Update relevant sections in `docs/system/API_SPEC.md` with new endpoints
+- Update `docs/system/DATABASE.md` if new table/columns added, plus affected business rules and acceptance cases
 - Create `CONTEXT.md` inside the feature package (use /write-context command)
-- Update `docs/PROJECT-STATUS.md` (use /update-status command)
+- Update `docs/PROJECT-STATUS.md` and the relevant module in `docs/system/IMPLEMENTATION_CHECKLIST.md` only after implementation and checks are verified (use /update-status)
 
 ## Step 7: Verify
 - Code compiles with no errors
 - All tests pass (old + new)
 - No file exceeds 300 lines
 - No method exceeds 50 lines
-- Check commit checklist in PROJECT-RULES.md section 16
+- Check completion criteria in `docs/system/CODING_CONVENTIONS.md` section 16

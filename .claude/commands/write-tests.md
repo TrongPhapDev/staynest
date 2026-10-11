@@ -1,9 +1,9 @@
-Write tests for the specified feature module. Read the source code first, then generate tests.
+Help test the specified feature module. Follow `docs/PROJECT-RULES.md`: explain test intent and expected outcomes in learning mode; write tests when explicitly requested. Load only relevant source and documentation sections.
 
 ## Step 1: Read Before Writing
 - Read the feature's source code: entity, service, serviceImpl, controller, DTOs
 - Read `CONTEXT.md` of the module (if exists) to understand trade-offs and edge cases
-- Read `docs/API_SPEC.md` for expected request/response formats
+- Search headings, then read this feature's sections in `docs/system/API_SPEC.md` and `docs/system/TEST_SCENARIOS.md` for expected behavior; include related business/DB constraints where relevant
 - Identify all code paths: happy path, error cases, edge cases, validation
 
 ## Step 2: Unit Tests — `{Feature}ServiceImplTest.java`
@@ -27,7 +27,7 @@ class {Feature}ServiceImplTest {
 
 **Create method:**
 - ✅ Success — valid input → entity saved → correct response returned
-- ✅ Duplicate — conflicting data exists → throws InvalidRequestException
+- ✅ Duplicate — conflicting data exists → documented conflict exception / HTTP 409
 - ✅ Related entity not found — e.g. companyId invalid → throws ResourceNotFoundException
 - ✅ Verify: repository.save() called exactly once
 - ✅ Verify: password encoded (if applicable)
@@ -83,12 +83,14 @@ class {Feature}ControllerTest {
 
 ### Required Coverage Per Endpoint
 
+Apply only cases supported by this endpoint's contract. Require authentication on protected routes; public routes must return their documented result without a token. Include ownership and lifecycle cases rather than assuming generic CRUD behavior.
+
 **POST (create):**
 - ✅ 201 — valid request body → created successfully
 - ✅ 400 — missing required fields → validation error with field details
 - ✅ 400 — invalid format (e.g. bad email) → validation error
 - ✅ 409 — duplicate data → conflict error
-- ✅ 401 — no token → unauthorized
+- ✅ 401 on protected routes — no token → unauthorized; public routes must return their documented result
 
 **GET /{id} (single):**
 - ✅ 200 — exists → correct response body
@@ -100,7 +102,7 @@ class {Feature}ControllerTest {
 - ✅ 200 — with query params (page=2&size=5) → correct pagination
 - ✅ 200 — empty result → empty array, not error
 
-**PUT (update):**
+**PATCH / documented update command:**
 - ✅ 200 — valid update → updated successfully
 - ✅ 400 — invalid body → validation error
 - ✅ 404 — entity not found

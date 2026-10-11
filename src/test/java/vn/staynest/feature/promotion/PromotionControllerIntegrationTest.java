@@ -1,4 +1,4 @@
-﻿package vn.staynest.feature.promotion;
+package vn.staynest.feature.promotion;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

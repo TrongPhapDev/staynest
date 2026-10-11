@@ -1,4 +1,4 @@
-﻿package vn.staynest.feature.partner;
+package vn.staynest.feature.partner;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

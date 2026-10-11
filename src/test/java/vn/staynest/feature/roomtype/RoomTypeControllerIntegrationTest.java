@@ -1,4 +1,4 @@
-﻿package vn.staynest.feature.roomtype;
+package vn.staynest.feature.roomtype;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
