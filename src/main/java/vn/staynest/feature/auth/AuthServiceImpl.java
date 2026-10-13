@@ -21,11 +21,14 @@ import vn.staynest.feature.user.UserRepository;
 import vn.staynest.security.JwtConfig;
 
 import java.security.MessageDigest;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.UUID;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
 
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -88,7 +91,7 @@ public class AuthServiceImpl implements AuthService {
         setRefreshTokenCookie(response, refreshTokenValue);
         // Httponly cookie cho browser spa
 
-        return new LoginResponse(accessToken, refreshTokenValue);
+        return buildLoginResponse(user, accessToken);
     }
 
     // refresh
@@ -121,7 +124,7 @@ public class AuthServiceImpl implements AuthService {
         String newRefreshToken = generateRefreshToken(user);
         setRefreshTokenCookie(response, newRefreshToken);
 
-        return new LoginResponse(newAccessToken, newRefreshToken);
+        return buildLoginResponse(user, newAccessToken);
     }
 
     // logout
@@ -147,17 +150,37 @@ public class AuthServiceImpl implements AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("User not found:" + email));
     }
 
-    // private helpers
     private String generateAccessToken(User user) {
-        // jwt claims: sub=email (chuẩn JWT), userId + role = data nghiệp vụ
+        Instant now = Instant.now(); // ① Dùng chung một mốc thời gian.
+
         var claims = JwtClaimsSet.builder()
-                .subject(user.getEmail())
+                .subject(user.getEmail()) // ② /auth/me đang dùng subject là email.
                 .claim("userId", user.getId())
-                .claim("role", user.getRole().name()) // SecurityConfig đọc claim "role " này
-                .issuedAt(Instant.now())
-                .expiresAt(Instant.now().plusMillis(jwtConfig.getAccessTokenExpiration()))
+                .claim("role", user.getRole().name()) // ③ SecurityConfig đọc claim role.
+                .issuedAt(now)
+                .expiresAt(
+                        now.plusMillis(jwtConfig.getAccessTokenExpiration()))
                 .build();
-        return jwtEncoder.encode(JwtEncoderParameters.from(claims)).getTokenValue();
+
+        var header = JwsHeader
+                .with(MacAlgorithm.HS256) // ④ Khớp JwtDecoder hiện tại.
+                .type("JWT")
+                .build();
+
+        return jwtEncoder
+                .encode(JwtEncoderParameters.from(header, claims)) // ⑤ Ký token.
+                .getTokenValue();
+    }
+
+    private LoginResponse buildLoginResponse(User user, String accessToken) {
+        long expiresIn = Duration
+                .ofMillis(jwtConfig.getAccessTokenExpiration()) // config dang la ms
+                .toSeconds();
+
+        return new LoginResponse(
+                accessToken,
+                expiresIn,
+                AuthUserResponse.fromEntity(user));
     }
 
     private String generateRefreshToken(User user) {
@@ -190,11 +213,11 @@ public class AuthServiceImpl implements AuthService {
         response.addCookie(cookie);
     }
 
-    private  void clearRefreshTokenCookie(HttpServletResponse response){
+    private void clearRefreshTokenCookie(HttpServletResponse response) {
         var cookie = new Cookie("refresh_token", "");
         cookie.setHttpOnly(true);
         cookie.setPath("/api/v1/auth");
-        cookie.setMaxAge(0); //maxAge=0 -> browser xoa cookie ngay
+        cookie.setMaxAge(0); // maxAge=0 -> browser xoa cookie ngay
         response.addCookie(cookie);
     }
 
