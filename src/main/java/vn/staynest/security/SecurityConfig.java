@@ -1,9 +1,16 @@
 package vn.staynest.security;
 
 import org.springframework.context.annotation.Configuration;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
 import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -14,16 +21,32 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.http.MediaType;
+import jakarta.servlet.http.HttpServletResponse;
+import tools.jackson.databind.json.JsonMapper;
+import vn.staynest.dto.ApiResponse;
 
 @Configuration
 @EnableWebSecurity // Getter để AuthServiceImpl dùng khi set thời hạn token
 @EnableMethodSecurity // Bật @PreAuthorize trên method — cần cho PARTNER/ADMIN check
 public class SecurityConfig {
     private final JwtDecoder jwtDecoder; // inject từ JwtConfig
+    private final JsonMapper jsonMapper;
 
-    public SecurityConfig(JwtDecoder jwtDecoder) {
+    public SecurityConfig(JwtDecoder jwtDecoder, JsonMapper jsonMapper) {
         this.jwtDecoder = jwtDecoder;
+        this.jsonMapper = jsonMapper;
+    }
+
+    private void writeSecurityError(HttpServletResponse response, HttpStatus status,
+            String message) throws IOException {
+        response.setStatus(status.value());
+        response.setCharacterEncoding(StandardCharsets.UTF_8.name());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        jsonMapper.writeValue(response.getOutputStream(), ApiResponse.error(status.value(), message));
     }
 
     // PasswordEncoder Bean — dùng BCrypt để hash password
@@ -70,16 +93,34 @@ public class SecurityConfig {
     // Định nghĩa toàn bộ luật: route nào cần auth, loại auth nào, session policy...
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+            writeSecurityError(response, HttpStatus.UNAUTHORIZED, "Bạn cần đăng nhập để truy cập");
+        };
+        AccessDeniedHandler forbidden = (request, response, ex) ->
+                writeSecurityError(response, HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập");
         http
-                // ⑨ Tắt CSRF: API REST dùng JWT không cần CSRF protection
+
+                .cors(Customizer.withDefaults())
+                .exceptionHandling(errors -> errors
+                    .authenticationEntryPoint(unauthorized)
+                    .accessDeniedHandler(forbidden))
+                // Tắt CSRF: API REST dùng JWT không cần CSRF protection
                 // CSRF chỉ cần khi dùng cookie-based session (browser form submit)
                 .csrf(csrf -> csrf.disable())
 
-                // ⑩ Cấu hình từng route
+                // Cấu hình từng route
                 .authorizeHttpRequests(auth -> auth
 
                         // --- PUBLIC ROUTES (không cần token) ---
-                        .requestMatchers("/api/v1/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/auth/register",
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/refresh",
+                                "/api/v1/auth/logout"
+                        ).permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
+                        .hasAnyRole("GUEST", "PARTNER", "ADMIN")
                         // Mọi route dưới /api/v1/auth đều public:
                         // POST /api/v1/auth/register, POST /api/v1/auth/login, POST
                         // /api/v1/auth/refresh
@@ -104,18 +145,20 @@ public class SecurityConfig {
                         // đều yêu cầu có JWT token hợp lệ
                         .anyRequest().authenticated())
 
-                // ⑫ OAuth2 Resource Server mode với JWT
+                // OAuth2 Resource Server mode với JWT
                 // Spring sẽ tự động:
                 // 1. Đọc header "Authorization: Bearer <token>"
                 // 2. Gọi JwtDecoder.decode(token) để verify
                 // 3. Nếu hợp lệ → đặt Authentication vào SecurityContext
                 // 4. Nếu không hợp lệ → trả về 401
                 .oauth2ResourceServer(oauth2 -> oauth2
+                        .authenticationEntryPoint(unauthorized)
+                        .accessDeniedHandler(forbidden)
                         .jwt(jwt -> jwt
                                 .decoder(jwtDecoder)
                                 .jwtAuthenticationConverter(jwtAuthenticationConverter())))
 
-                // ⑬ STATELESS session — không lưu server-side session
+                // STATELESS session — không lưu server-side session
                 // Mỗi request phải mang JWT theo — đây là đặc trưng của REST API
                 // Nếu để mặc định (STATEFUL) → Spring tạo HttpSession → tốn RAM
 
