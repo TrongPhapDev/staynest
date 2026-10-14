@@ -1,0 +1,156 @@
+package vn.staynest.feature.auth;
+
+import jakarta.servlet.http.HttpServletResponse;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import vn.staynest.config.UploadProperties;
+import vn.staynest.exception.GlobalExceptionHandler;
+import vn.staynest.feature.auth.dto.AuthUserResponse;
+import vn.staynest.feature.auth.dto.LoginRequest;
+import vn.staynest.feature.auth.dto.LoginResponse;
+import vn.staynest.security.SecurityConfig;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(AuthController.class)
+@Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
+class AuthControllerHttpTest {
+    private static final String EMAIL = "test@example.com";
+    private static final String LOGIN_JSON = """
+            {"email":"test@example.com","password":"password123"}
+            """;
+
+    @Autowired
+    MockMvc mockMvc;
+    @MockitoBean
+    AuthService authService;
+    @MockitoBean
+    JwtDecoder jwtDecoder;
+    @MockitoBean
+    AuthenticationManager authenticationManager;
+
+    private AuthUserResponse user() {
+        return new AuthUserResponse(1L, "Test User", EMAIL, "GUEST", null);
+    }
+
+    private Jwt jwt(String token, String role) {
+        return Jwt.withTokenValue(token).header("alg", "HS256")
+                .subject(EMAIL).claim("role", role).build();
+    }
+
+    @Test
+    void login_validRequest_returns200AndSafeResponse() throws Exception {
+        when(authService.login(any(LoginRequest.class), any(HttpServletResponse.class)))
+                .thenReturn(new LoginResponse("test-access-token", 900L, user()));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON).content(LOGIN_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusCode").value(200))
+                .andExpect(jsonPath("$.data.accessToken").value("test-access-token"))
+                .andExpect(jsonPath("$.data.expiresIn").value(900))
+                .andExpect(jsonPath("$.data.user.email").value(EMAIL))
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist());
+
+        verify(authService).login(eq(new LoginRequest(EMAIL, "password123")),
+                any(HttpServletResponse.class));
+    }
+
+    @Test
+    void login_badCredentials_returns401() throws Exception {
+        when(authService.login(any(LoginRequest.class), any(HttpServletResponse.class)))
+                .thenThrow(new BadCredentialsException("Internal authentication detail"));
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON).content(LOGIN_JSON))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.statusCode").value(401))
+                .andExpect(jsonPath("$.message").value("Email hoặc mật khẩu không đúng"));
+    }
+
+    @Test
+    void login_missingFields_returns400BeforeService() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.statusCode").value(400));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void me_withoutToken_returns401BeforeController() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
+                .andExpect(jsonPath("$.statusCode").value(401));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void me_withGuestToken_returnsCurrentUser() throws Exception {
+        when(jwtDecoder.decode("valid-token")).thenReturn(jwt("valid-token", "GUEST"));
+        when(authService.getMe(EMAIL)).thenReturn(user());
+
+        mockMvc.perform(get("/api/v1/auth/me")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer valid-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.email").value(EMAIL));
+        verify(authService).getMe(EMAIL);
+    }
+
+    @Test
+    void me_withInvalidToken_returns401() throws Exception {
+        when(jwtDecoder.decode("invalid-token")).thenThrow(new BadJwtException("Invalid token"));
+
+        mockMvc.perform(get("/api/v1/auth/me")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.statusCode").value(401));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void me_withUnsupportedRole_returns403() throws Exception {
+        when(jwtDecoder.decode("unknown-role-token"))
+                .thenReturn(jwt("unknown-role-token", "UNKNOWN"));
+
+        mockMvc.perform(get("/api/v1/auth/me")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer unknown-role-token"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.statusCode").value(403));
+        verifyNoInteractions(authService);
+    }
+
+    @Test
+    void unknownAuthRoute_isNotPublic() throws Exception {
+        mockMvc.perform(get("/api/v1/auth/not-public"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.statusCode").value(401));
+    }
+
+    @Test
+    void trustedCorsPreflight_doesNotRequireJwt() throws Exception {
+        mockMvc.perform(options("/api/v1/auth/me")
+                .header(HttpHeaders.ORIGIN, "http://localhost:3000")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
+                        "http://localhost:3000"));
+        verifyNoInteractions(authService);
+    }
+}

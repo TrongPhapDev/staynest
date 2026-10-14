@@ -27,6 +27,14 @@ public class AuthController {
                 .body(ApiResponse.created("Đăng ký thành công", authService.register((request))));
     }
 
+    @PostMapping("/login")
+    public ResponseEntity<ApiResponse<LoginResponse>> login(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletResponse response) {
+        LoginResponse result = authService.login(request, response);
+        return ResponseEntity.ok(ApiResponse.success("Đăng nhập thành công", result));
+    }
+
     @PostMapping("/refresh")
     public ResponseEntity<ApiResponse<LoginResponse>> refresh(
             HttpServletRequest request, HttpServletResponse response) {
