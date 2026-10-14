@@ -22,7 +22,7 @@ public record UserResponse(
 
 /*
  * Tại sao không trả thẳng User entity? Vì entity có passwordHash —
- * \nếu lỡ expose ra API thì rất nguy hiểm. DTO chỉ chứa dữ liệu an toàn cần
+ * nếu lỡ expose ra API thì rất nguy hiểm. DTO chỉ chứa dữ liệu an toàn cần
  * thiết.
  */
 
