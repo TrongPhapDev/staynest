@@ -1,5 +1,8 @@
 package vn.staynest.feature.auth;
 
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import vn.staynest.exception.InvalidRefreshTokenException;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -152,5 +155,44 @@ class AuthControllerHttpTest {
                 .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN,
                         "http://localhost:3000"));
         verifyNoInteractions(authService);
+    }
+
+    @Test
+    void refresh_invalidToken_returns401Json() throws Exception {
+        when(authService.refresh(any(HttpServletRequest.class),
+                any(HttpServletResponse.class)))
+                .thenThrow(new InvalidRefreshTokenException(
+                        "Refresh token đã bị thu hồi"));
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                .cookie(new Cookie("refresh_token", "old-refresh-cookie")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.statusCode").value(401))
+                .andExpect(jsonPath("$.message")
+                        .value("Refresh token đã bị thu hồi"))
+                .andExpect(jsonPath("$.data").isEmpty());
+
+        verify(authService).refresh(any(HttpServletRequest.class),
+                any(HttpServletResponse.class));
+    }
+
+    @Test
+    void refresh_success_returns200AndSafeResponse() throws Exception {
+        when(authService.refresh(any(HttpServletRequest.class),
+                any(HttpServletResponse.class)))
+                .thenReturn(new LoginResponse("refreshed-access-token", 900L, user()));
+
+        mockMvc.perform(post("/api/v1/auth/refresh")
+                .cookie(new Cookie("refresh_token", "old-refresh-cookie")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusCode").value(200))
+                .andExpect(jsonPath("$.data.accessToken")
+                        .value("refreshed-access-token"))
+                .andExpect(jsonPath("$.data.expiresIn").value(900))
+                .andExpect(jsonPath("$.data.user.email").value(EMAIL))
+                .andExpect(jsonPath("$.data.refreshToken").doesNotExist());
+
+        verify(authService).refresh(any(HttpServletRequest.class),
+                any(HttpServletResponse.class));
     }
 }
