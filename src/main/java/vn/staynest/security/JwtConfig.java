@@ -16,6 +16,9 @@ public class JwtConfig {
     @Value("${jwt.access-token-expiration}")
     private long accessTokenExpiration; // 900000 ms = 15 phút
 
+    @Value("${jwt.refresh-token-expiration}")
+    private long refreshTokenExpiration; // 259200000 ms = 3 ngày
+
     // JwtEncoder — dùng để KÝ (sign) và TẠO JWT
     // Được inject vào AuthServiceImpl để tạo accessToken
     @Bean
@@ -54,6 +57,10 @@ public class JwtConfig {
     // Getter để AuthServiceImpl dùng khi set thời hạn token
     public long getAccessTokenExpiration() {
         return accessTokenExpiration;
+    }
+
+    public long getRefreshTokenExpiration() {
+        return refreshTokenExpiration;
     }
 
 }

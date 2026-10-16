@@ -13,7 +13,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.staynest.exception.DuplicateResourceException;
-import vn.staynest.exception.InvalidRequestException;
+import vn.staynest.exception.InvalidRefreshTokenException;
 import vn.staynest.exception.ResourceNotFoundException;
 import vn.staynest.feature.auth.dto.*;
 import vn.staynest.feature.user.User;
@@ -21,12 +21,13 @@ import vn.staynest.feature.user.UserRepository;
 import vn.staynest.security.JwtConfig;
 
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.HexFormat;
-import java.util.UUID;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 
@@ -41,6 +42,7 @@ public class AuthServiceImpl implements AuthService {
 
     private final JwtEncoder jwtEncoder;
     private final JwtConfig jwtConfig;
+    private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthServiceImpl(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository,
             PasswordEncoder passwordEncoder, AuthenticationManager authenticationManager, JwtEncoder jwtEncoder,
@@ -99,29 +101,31 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public LoginResponse refresh(HttpServletRequest request, HttpServletResponse response) {
         String refreshTokenValue = extractRefreshTokenFromCookie(request);
-        if (refreshTokenValue == null) {
-            throw new InvalidRequestException("Không tìm thấy refresh token");
+        if (refreshTokenValue == null || refreshTokenValue.isBlank()) {
+            throw new InvalidRefreshTokenException("Không tìm thấy refresh token");
         }
 
         var storedToken = refreshTokenRepository.findByTokenHash(sha256(refreshTokenValue))
-                .orElseThrow(() -> new InvalidRequestException("Refresh token không hợp lệ"));
+                .orElseThrow(() -> new InvalidRefreshTokenException("Refresh token không hợp lệ"));
 
         if (storedToken.getRevoked()) {
-            throw new InvalidRequestException("Refresh token đã bị thu hồi");
+            throw new InvalidRefreshTokenException("Refresh token đã bị thu hồi");
         }
 
-        if (storedToken.getExpiresAt().isBefore(LocalDateTime.now())) {
-            throw new InvalidRequestException("Refresh token đã hết hạn");
+        // phải nằm trong tương lai bằng hiện tại cũng hết hạn
+        if (!storedToken.getExpiresAt().isAfter(LocalDateTime.now())) {
+            throw new InvalidRefreshTokenException("Refresh token đã hết hạn");
         }
+
+        var user = userRepository.findById(storedToken.getUserId())
+                .orElseThrow(() -> new InvalidRefreshTokenException("Phiên đăng nhập không còn hợp lệ"));
 
         storedToken.setRevoked(true);
         refreshTokenRepository.save(storedToken);
 
-        var user = userRepository.findById(storedToken.getUserId())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-
         String newAccessToken = generateAccessToken(user);
         String newRefreshToken = generateRefreshToken(user);
+
         setRefreshTokenCookie(response, newRefreshToken);
 
         return buildLoginResponse(user, newAccessToken);
@@ -133,10 +137,13 @@ public class AuthServiceImpl implements AuthService {
     public void logout(HttpServletRequest request, HttpServletResponse response) {
         String refreshToKenValue = extractRefreshTokenFromCookie(request);
         if (refreshToKenValue != null) {
-            refreshTokenRepository.findByTokenHash(refreshToKenValue).ifPresent(token -> {
-                token.setRevoked(true);
-                refreshTokenRepository.save(token);
-            });
+            String tokenHash = sha256(refreshToKenValue);
+
+            refreshTokenRepository.findByTokenHash(tokenHash)
+                    .ifPresent(token -> {
+                        token.setRevoked(true);
+                        refreshTokenRepository.save(token);
+                    });
         }
         clearRefreshTokenCookie(response); // clear cookie dù có token hay không
     }
@@ -184,16 +191,26 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private String generateRefreshToken(User user) {
-        String tokenValue = UUID.randomUUID().toString();
+        // 32 byte ngau nhien = 256 bit
+        byte[] randomBytes = new byte[32];
+        secureRandom.nextBytes(randomBytes);
+
+        // chuyen byte thanh cuoi phu hop cho cookie/url
+        String tokenValue = Base64.getUrlEncoder()
+                .withoutPadding()
+                .encodeToString(randomBytes);
+
+        Duration refreshTtl = Duration.ofMillis(
+                jwtConfig.getRefreshTokenExpiration());
 
         var refreshToken = new RefreshToken();
         refreshToken.setUserId(user.getId());
-        refreshToken.setTokenHash(sha256(tokenValue));
-        refreshToken.setExpiresAt(LocalDateTime.now().plusDays(30));
+        refreshToken.setTokenHash(sha256(tokenValue)); // DB van chi luu hash
+        refreshToken.setExpiresAt(LocalDateTime.now().plus(refreshTtl));
         refreshToken.setRevoked(false);
         refreshTokenRepository.save(refreshToken);
 
-        return tokenValue;
+        return tokenValue; // raw token duoc helper cookie gui cho client
     }
 
     private String sha256(String input) {
@@ -206,10 +223,12 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private void setRefreshTokenCookie(HttpServletResponse response, String tokenValue) {
+        Duration refreshTtl = Duration.ofMillis(
+                jwtConfig.getRefreshTokenExpiration());
         var cookie = new Cookie("refresh_token", tokenValue);
         cookie.setHttpOnly(true);
         cookie.setPath("/api/v1/auth");
-        cookie.setMaxAge(30 * 24 * 3600);
+        cookie.setMaxAge(Math.toIntExact(refreshTtl.toSeconds()));
         response.addCookie(cookie);
     }
 
