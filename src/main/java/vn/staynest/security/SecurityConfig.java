@@ -97,14 +97,14 @@ public class SecurityConfig {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             writeSecurityError(response, HttpStatus.UNAUTHORIZED, "Bạn cần đăng nhập để truy cập");
         };
-        AccessDeniedHandler forbidden = (request, response, ex) ->
-                writeSecurityError(response, HttpStatus.FORBIDDEN, "Bạn không có quyền truy cập");
+        AccessDeniedHandler forbidden = (request, response, ex) -> writeSecurityError(response, HttpStatus.FORBIDDEN,
+                "Bạn không có quyền truy cập");
         http
 
                 .cors(Customizer.withDefaults())
                 .exceptionHandling(errors -> errors
-                    .authenticationEntryPoint(unauthorized)
-                    .accessDeniedHandler(forbidden))
+                        .authenticationEntryPoint(unauthorized)
+                        .accessDeniedHandler(forbidden))
                 // Tắt CSRF: API REST dùng JWT không cần CSRF protection
                 // CSRF chỉ cần khi dùng cookie-based session (browser form submit)
                 .csrf(csrf -> csrf.disable())
@@ -117,8 +117,8 @@ public class SecurityConfig {
                                 "/api/v1/auth/register",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh",
-                                "/api/v1/auth/logout"
-                        ).permitAll()
+                                "/api/v1/auth/logout")
+                        .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
                         .hasAnyRole("GUEST", "PARTNER", "ADMIN")
                         // Mọi route dưới /api/v1/auth đều public:
@@ -139,9 +139,10 @@ public class SecurityConfig {
 
                         // Serve static uploaded files
                         .requestMatchers("/upload/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/partners").hasRole("ADMIN")
 
                         // --- MỌI ROUTE CÒN LẠI cần AUTHENTICATED ---
-                        // ⑪ anyRequest().authenticated() = mọi route không khai báo ở trên
+                        // anyRequest().authenticated() = mọi route không khai báo ở trên
                         // đều yêu cầu có JWT token hợp lệ
                         .anyRequest().authenticated())
 
