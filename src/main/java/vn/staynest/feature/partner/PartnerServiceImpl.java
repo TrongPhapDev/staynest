@@ -30,7 +30,7 @@ public class PartnerServiceImpl implements PartnerService {
 
     @Override
     @PreAuthorize("hasRole('ADMIN')") // chan role JWT khong phai admin
-    @Transactional(isolation = Isolation.READ_UNCOMMITTED)
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public PartnerResponse create(CreatePartnerRequest request) {
         User actor = userRepository.findByEmail(securityUtil.getCurrentUserEmail())
                 .orElseThrow(() -> new AccessDeniedException(
