@@ -8,6 +8,8 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+
 import vn.staynest.dto.ApiResponse;
 
 import java.util.stream.Collectors;
@@ -97,5 +99,17 @@ public class GlobalExceptionHandler {
         public ResponseEntity<ApiResponse<Void>> handleUnreadabeBody(HttpMessageNotReadableException ex) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                                 .body(ApiResponse.error(400, "Nội dung yêu cầu không hợp lệ"));
+        }
+
+        @ExceptionHandler(ResourceConflictException.class)
+        public ResponseEntity<ApiResponse<Void>> handleResourceConflict(ResourceConflictException ex) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                                .body(ApiResponse.error(409, ex.getMessage()));
+        }
+
+        @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+        public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                                .body(ApiResponse.error(400, "Tham số truy vấn hoặc đường dẫn không hợp lệ"));
         }
 }

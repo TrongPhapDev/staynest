@@ -142,6 +142,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/partners").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/partners/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/partners/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/partners").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/partners/*").hasRole("ADMIN")
                         // --- MỌI ROUTE CÒN LẠI cần AUTHENTICATED ---
                         // anyRequest().authenticated() = mọi route không khai báo ở trên
                         // đều yêu cầu có JWT token hợp lệ
