@@ -20,9 +20,12 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class PartnerServiceImplTest {
-    @Mock PartnerRepository partnerRepository;
-    @Mock UserRepository userRepository;
-    @Mock SecurityUtil securityUtil;
+    @Mock
+    PartnerRepository partnerRepository;
+    @Mock
+    UserRepository userRepository;
+    @Mock
+    SecurityUtil securityUtil;
     PartnerServiceImpl service;
 
     @BeforeEach
@@ -49,7 +52,7 @@ class PartnerServiceImplTest {
 
     User guestTarget() {
         var target = user(2L, User.UserRole.GUEST, User.UserStatus.ACTIVE);
-        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(target));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(target));
         return target;
     }
 
@@ -79,7 +82,7 @@ class PartnerServiceImplTest {
         assertEquals(User.UserRole.PARTNER, target.getRole());
         var order = inOrder(userRepository, partnerRepository);
         order.verify(userRepository).findByEmail("admin@example.com");
-        order.verify(userRepository).findByIdForUpdate(2L);
+        order.verify(userRepository).findById(2L);
         order.verify(partnerRepository).existsByUserId(2L);
         order.verify(partnerRepository).saveAndFlush(any(Partner.class));
         order.verify(userRepository).save(target);
@@ -88,7 +91,7 @@ class PartnerServiceImplTest {
     @Test
     void create_missingTarget_doesNotWrite() {
         admin();
-        when(userRepository.findByIdForUpdate(999L)).thenReturn(Optional.empty());
+        when(userRepository.findById(999L)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class,
                 () -> service.create(new CreatePartnerRequest(999L, "StayNest")));
         verifyNoInteractions(partnerRepository);
@@ -112,7 +115,7 @@ class PartnerServiceImplTest {
         actor(user(100L, User.UserRole.GUEST, User.UserStatus.ACTIVE));
         assertThrows(AccessDeniedException.class,
                 () -> service.create(new CreatePartnerRequest(2L, "StayNest")));
-        verify(userRepository, never()).findByIdForUpdate(any());
+        verify(userRepository, never()).findById(any());
         verifyNoInteractions(partnerRepository);
     }
 
@@ -121,7 +124,7 @@ class PartnerServiceImplTest {
         actor(user(100L, User.UserRole.ADMIN, User.UserStatus.LOCKED));
         assertThrows(AccessDeniedException.class,
                 () -> service.create(new CreatePartnerRequest(2L, "StayNest")));
-        verify(userRepository, never()).findByIdForUpdate(any());
+        verify(userRepository, never()).findById(any());
         verifyNoInteractions(partnerRepository);
     }
 
@@ -129,7 +132,7 @@ class PartnerServiceImplTest {
     void create_adminTarget_doesNotDowngradeAdmin() {
         admin();
         var target = user(2L, User.UserRole.ADMIN, User.UserStatus.ACTIVE);
-        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(target));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(target));
         assertThrows(AccessDeniedException.class,
                 () -> service.create(new CreatePartnerRequest(2L, "StayNest")));
         assertEquals(User.UserRole.ADMIN, target.getRole());
@@ -140,7 +143,7 @@ class PartnerServiceImplTest {
     void create_lockedTarget_doesNotWrite() {
         admin();
         var target = user(2L, User.UserRole.GUEST, User.UserStatus.LOCKED);
-        when(userRepository.findByIdForUpdate(2L)).thenReturn(Optional.of(target));
+        when(userRepository.findById(2L)).thenReturn(Optional.of(target));
         assertThrows(AccessDeniedException.class,
                 () -> service.create(new CreatePartnerRequest(2L, "StayNest")));
         verify(partnerRepository, never()).saveAndFlush(any(Partner.class));
@@ -164,7 +167,7 @@ class PartnerServiceImplTest {
         when(userRepository.findByEmail("admin@example.com")).thenReturn(Optional.empty());
         assertThrows(AccessDeniedException.class,
                 () -> service.create(new CreatePartnerRequest(2L, "StayNest")));
-        verify(userRepository, never()).findByIdForUpdate(any());
+        verify(userRepository, never()).findById(any());
         verifyNoInteractions(partnerRepository);
     }
 }

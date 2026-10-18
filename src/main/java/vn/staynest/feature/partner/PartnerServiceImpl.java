@@ -65,7 +65,7 @@ public class PartnerServiceImpl implements PartnerService {
             throw new AccessDeniedException("Bạn không có quyền tạo Partner");
         }
 
-        User target = userRepository.findByIdForUpdate(request.userId())
+        User target = userRepository.findById(request.userId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy user: " + request.userId()));
 
