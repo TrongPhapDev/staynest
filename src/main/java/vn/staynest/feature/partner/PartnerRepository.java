@@ -18,4 +18,7 @@ public interface PartnerRepository extends JpaRepository<Partner, Long> {
     Optional<Partner> findLockedById(Long id);
 
     Page<Partner> findAllByStatus(Partner.PartnerStatus status, Pageable gPageable);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Partner> findLockedByUserId(Long userId);
 }

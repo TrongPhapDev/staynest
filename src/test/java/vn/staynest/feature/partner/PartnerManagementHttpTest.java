@@ -1,5 +1,8 @@
 package vn.staynest.feature.partner;
 
+import java.util.List;
+import vn.staynest.dto.ResultPageDTO;
+import vn.staynest.exception.ResourceConflictException;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -155,5 +158,57 @@ class PartnerManagementHttpTest {
                 .thenThrow(new AccessDeniedException("internal actor detail"));
         asRole(patchBody(ACTIVE_JSON), "ADMIN").andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Bạn không có quyền truy cập"));
+    }
+    @Test
+    void listDefaultsHaveCorrectMetaAndContent() throws Exception {
+        when(service.list(0, 10, "id,asc", null)).thenReturn(ResultPageDTO.of(List.of(response("ACTIVE")), 0, 10, 1));
+        asRole(get("/api/v1/partners"), "ADMIN").andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.meta.page").value(0))
+            .andExpect(jsonPath("$.data.meta.totalElements").value(1))
+            .andExpect(jsonPath("$.data.content[0].id").value(1));
+        verify(service).list(0, 10, "id,asc", null);
+    }
+
+    @Test
+    void invalidPageTypeIs400() throws Exception {
+        asRole(get("/api/v1/partners").param("page", "abc"), "ADMIN")
+            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.statusCode").value(400));
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void invalidStatusFilterIs400() throws Exception {
+        asRole(get("/api/v1/partners").param("status", "ACTIVEE"), "ADMIN")
+            .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void listGuestIs403() throws Exception {
+        asRole(get("/api/v1/partners"), "GUEST").andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void deleteAdminReturns200AndNullData() throws Exception {
+        asRole(delete(URL), "ADMIN").andExpect(status().isOk())
+            .andExpect(jsonPath("$.statusCode").value(200))
+            .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        verify(service).delete(1L);
+    }
+
+    @Test
+    void deleteGuestIs403() throws Exception {
+        asRole(delete(URL), "GUEST").andExpect(status().isForbidden());
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void deleteConflictHasSafe409Response() throws Exception {
+        doThrow(new ResourceConflictException("Không thể xóa hồ sơ", new RuntimeException("SQL secret")))
+            .when(service).delete(1L);
+        asRole(delete(URL), "ADMIN").andExpect(status().isConflict())
+            .andExpect(jsonPath("$.statusCode").value(409))
+            .andExpect(jsonPath("$.message").value("Không thể xóa hồ sơ"));
     }
 }
