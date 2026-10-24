@@ -1,0 +1,121 @@
+package vn.staynest.feature.property;
+
+import org.springframework.security.access.AccessDeniedException;
+
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+import jakarta.persistence.EntityManager;
+import vn.staynest.exception.InvalidRequestException;
+import vn.staynest.exception.ResourceConflictException;
+import vn.staynest.exception.ResourceNotFoundException;
+import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partner.PartnerRepository;
+import vn.staynest.feature.property.dto.CreatePropertyRequest;
+import vn.staynest.feature.property.dto.PropertyResponse;
+import vn.staynest.feature.user.User;
+import vn.staynest.feature.user.UserRepository;
+import vn.staynest.security.SecurityUtil;
+
+public class PropertyServiceImpl implements PropertyService {
+    private final PropertyRepository propertyRepository;
+    private final PartnerRepository partnerRepository;
+    private final UserRepository userRepository;
+    private final SecurityUtil securityUtil;
+    private final EntityManager entityManager;
+
+    public PropertyServiceImpl(PropertyRepository propertyRepository, PartnerRepository partnerRepository,
+            UserRepository userRepository, SecurityUtil securityUtil, EntityManager entityManager) {
+        this.propertyRepository = propertyRepository;
+        this.partnerRepository = partnerRepository;
+        this.userRepository = userRepository;
+        this.securityUtil = securityUtil;
+        this.entityManager = entityManager;
+    }
+
+    @Override
+    @PreAuthorize("hasAnyRole('PARTNER', 'ADMIN')")
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public PropertyResponse create(CreatePropertyRequest request) {
+        User actor = userRepository.findByEmail(securityUtil.getCurrentUserEmail())
+                .orElseThrow(() -> new AccessDeniedException("Tài khoản không còn hợp lệ"));
+        if (actor.getStatus() != User.UserStatus.ACTIVE
+                || (actor.getRole() != User.UserRole.PARTNER
+                        && actor.getRole() != User.UserRole.ADMIN)) {
+            throw new AccessDeniedException("Bạn không có quyền tạo chỗ nghỉ");
+        }
+
+        Partner partner = resolvePartner(actor, request.partnerId());
+
+        Property property = new Property();
+        property.setPartner(partner);
+        property.setName(request.name().trim());
+        property.setPropertyType(request.propertyType());
+        property.setStarRating(request.starRating());
+        property.setCity(request.city().trim());
+        property.setAddress(request.address().trim());
+        property.setLatitude(request.latitude());
+        property.setLongitude(request.longitude());
+        property.setDescription(request.description() == null
+                ? null
+                : request.description().trim());
+        property.setStatus(Property.PropertyStatus.PENDING);
+
+        Property saved = propertyRepository.saveAndFlush(property);
+        return PropertyResponse.fromEntity(saved);
+    }
+
+    private Partner resolvePartner(User actor, Long requestedPartnerId) {
+        boolean admin = actor.getRole() == User.UserRole.ADMIN;
+
+        Long ownerUserId;
+
+        if (admin) {
+            if (requestedPartnerId == null) {
+                throw new InvalidRequestException("Admin cần gửi partnerId");
+            }
+            Partner candidate = partnerRepository.findById(requestedPartnerId)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Không tìm thấy Partner: " + requestedPartnerId));
+            ownerUserId = candidate.getUserId();
+        } else {
+            if (requestedPartnerId != null) {
+                throw new InvalidRequestException("Partner không được chỉ định partnerId");
+            }
+            ownerUserId = actor.getId();
+        }
+
+        // UserRepository hiện gắn PESSIMISTIC_WRITE trực tiếp lên findById.
+        User owner = userRepository.findById(ownerUserId) // ⑩
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy User chủ sở hữu"));
+        entityManager.refresh(owner); // Dòng đã khóa; đọc lại state trong persistence context.
+
+        if (owner.getRole() != User.UserRole.PARTNER
+                || owner.getStatus() != User.UserStatus.ACTIVE) {
+            if (admin) {
+                throw new ResourceConflictException("User chủ sở hữu phải còn PARTNER và ACTIVE");
+            }
+            throw new AccessDeniedException("Tài khoản Partner không còn quyền hoạt động");
+        }
+
+        Partner partner = admin
+                ? partnerRepository.findLockedById(requestedPartnerId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy Partner"))
+                : partnerRepository.findLockedByUserId(owner.getId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Bạn chưa có hồ sơ Partner")); // ⑪
+        entityManager.refresh(partner);
+
+        if (!owner.getId().equals(partner.getUserId())) {
+            throw new ResourceConflictException("Chủ sở hữu Partner đã thay đổi, hãy thử lại");
+        }
+        if (partner.getStatus() != Partner.PartnerStatus.ACTIVE) { // ⑫
+            if (admin) {
+                throw new ResourceConflictException("Partner được chọn chưa ACTIVE");
+            }
+            throw new AccessDeniedException("Hồ sơ Partner chưa được kích hoạt hoặc đã bị đình chỉ");
+        }
+        return partner;
+    }
+
+}
