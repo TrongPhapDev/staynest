@@ -124,6 +124,8 @@ public class SecurityConfig {
                         // Mọi route dưới /api/v1/auth đều public:
                         // POST /api/v1/auth/register, POST /api/v1/auth/login, POST
                         // /api/v1/auth/refresh
+                        .requestMatchers(HttpMethod.POST, "/api/v1/properties")
+                        .hasAnyRole("PARTNER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/properties/**").permitAll()
                         // Khách có thể XEM chỗ nghỉ mà không cần login
                         // Nhưng POST/PUT/DELETE /api/v1/properties cần PARTNER
