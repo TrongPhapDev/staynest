@@ -126,6 +126,8 @@ public class SecurityConfig {
                         // /api/v1/auth/refresh
                         .requestMatchers(HttpMethod.POST, "/api/v1/properties")
                         .hasAnyRole("PARTNER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/properties/mine", "/api/v1/properties/mine/**")
+                        .hasAnyRole("PARTNER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/properties/**").permitAll()
                         // Khách có thể XEM chỗ nghỉ mà không cần login
                         // Nhưng POST/PUT/DELETE /api/v1/properties cần PARTNER
