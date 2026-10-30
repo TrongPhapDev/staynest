@@ -1,6 +1,7 @@
 package vn.staynest.feature.property;
 
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Isolation;
@@ -18,6 +19,7 @@ import vn.staynest.feature.user.User;
 import vn.staynest.feature.user.UserRepository;
 import vn.staynest.security.SecurityUtil;
 
+@Service
 public class PropertyServiceImpl implements PropertyService {
     private final PropertyRepository propertyRepository;
     private final PartnerRepository partnerRepository;
