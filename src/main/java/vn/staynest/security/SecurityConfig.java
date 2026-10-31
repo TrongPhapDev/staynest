@@ -143,6 +143,10 @@ public class SecurityConfig {
                         .hasAnyRole("PARTNER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/room-types/mine")
                         .hasAnyRole("PARTNER", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/room-types/*")
+                        .hasAnyRole("PARTNER", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/room-types/*")
+                        .hasAnyRole("PARTNER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/room-types/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/reviews/property/**").permitAll()
 

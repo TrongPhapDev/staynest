@@ -8,6 +8,7 @@ import vn.staynest.dto.ApiResponse;
 import vn.staynest.dto.ResultPageDTO;
 import vn.staynest.feature.roomtype.dto.CreateRoomTypeRequest;
 import vn.staynest.feature.roomtype.dto.RoomTypeResponse;
+import vn.staynest.feature.roomtype.dto.UpdateRoomTypeRequest;
 
 @RestController
 @RequestMapping("/api/v1/room-types")
@@ -33,4 +34,15 @@ public class RoomTypeController {
                 ApiResponse.success("Lấy danh sách loại phòng thành công", service.listMine(propertyId, page, size)));
     }
 
+    @PatchMapping("/{id}")
+    public ResponseEntity<ApiResponse<RoomTypeResponse>> update(@PathVariable("id") Long id,
+            @Valid @RequestBody UpdateRoomTypeRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật loại phòng thành công", service.update(id, request)));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable("id") Long id) {
+        service.delete(id);
+        return ResponseEntity.ok(ApiResponse.success("Xóa loại phòng thành công", null));
+    }
 }
