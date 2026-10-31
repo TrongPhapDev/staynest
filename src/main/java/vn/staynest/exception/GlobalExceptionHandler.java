@@ -107,6 +107,13 @@ public class GlobalExceptionHandler {
                                 .body(ApiResponse.error(409, ex.getMessage()));
         }
 
+        @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+        public ResponseEntity<ApiResponse<Void>> handleMissingParameter(
+                        org.springframework.web.bind.MissingServletRequestParameterException ex) {
+                return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                                .body(ApiResponse.error(400, "Thiếu tham số truy vấn bắt buộc"));
+        }
+
         @ExceptionHandler(MethodArgumentTypeMismatchException.class)
         public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)

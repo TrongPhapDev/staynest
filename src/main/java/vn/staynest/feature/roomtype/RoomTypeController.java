@@ -1,0 +1,36 @@
+package vn.staynest.feature.roomtype;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import vn.staynest.dto.ApiResponse;
+import vn.staynest.dto.ResultPageDTO;
+import vn.staynest.feature.roomtype.dto.CreateRoomTypeRequest;
+import vn.staynest.feature.roomtype.dto.RoomTypeResponse;
+
+@RestController
+@RequestMapping("/api/v1/room-types")
+public class RoomTypeController {
+    private final RoomTypeService service;
+
+    public RoomTypeController(RoomTypeService service) {
+        this.service = service;
+    }
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<RoomTypeResponse>> create(@Valid @RequestBody CreateRoomTypeRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.created("Tạo loại phòng thành công", service.create(request)));
+    }
+
+    @GetMapping("/mine")
+    public ResponseEntity<ApiResponse<ResultPageDTO<RoomTypeResponse>>> listMine(
+            @RequestParam("propertyId") Long propertyId,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "10") int size) {
+        return ResponseEntity.ok(
+                ApiResponse.success("Lấy danh sách loại phòng thành công", service.listMine(propertyId, page, size)));
+    }
+
+}

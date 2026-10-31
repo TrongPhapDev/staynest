@@ -139,6 +139,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/properties/**").permitAll()
                         // Khách có thể XEM chỗ nghỉ mà không cần login
                         // Nhưng POST/PUT/DELETE /api/v1/properties cần PARTNER
+                        .requestMatchers(HttpMethod.POST, "/api/v1/room-types")
+                        .hasAnyRole("PARTNER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/room-types/mine")
+                        .hasAnyRole("PARTNER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/room-types/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/reviews/property/**").permitAll()
 
