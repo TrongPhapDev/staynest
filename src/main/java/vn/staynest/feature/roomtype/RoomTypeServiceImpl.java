@@ -23,6 +23,7 @@ import vn.staynest.feature.property.Property;
 import vn.staynest.feature.property.PropertyRepository;
 import vn.staynest.feature.roomtype.dto.CreateRoomTypeRequest;
 import vn.staynest.feature.roomtype.dto.RoomTypeResponse;
+import vn.staynest.feature.roomtype.dto.UpdateRoomTypeRequest;
 import vn.staynest.feature.user.User;
 import vn.staynest.feature.user.UserRepository;
 import vn.staynest.security.SecurityUtil;
@@ -107,6 +108,81 @@ public class RoomTypeServiceImpl implements RoomTypeService {
                 PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "id")));
         var content = result.getContent().stream().map(RoomTypeResponse::fromEntity).toList();
         return ResultPageDTO.of(content, result.getNumber(), result.getSize(), result.getTotalElements());
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public RoomTypeResponse update(Long id, UpdateRoomTypeRequest request) {
+        return mutate(id, room -> {
+            if (request == null || !validator.validate(request).isEmpty()) {
+                throw new InvalidRequestException("Thông tin loại phòng không hợp lệ");
+            }
+            room.setName(request.name().trim());
+            room.setDescription(request.description() == null ? null : request.description().trim());
+            room.setMaxAdults(request.maxAdults());
+            room.setMaxChildren(request.maxChildren());
+            room.setBasePrice(request.basePrice().setScale(0));
+            room.setStatus(request.status());
+            rooms.flush();
+            return RoomTypeResponse.fromEntity(room);
+        });
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void delete(Long id) {
+        mutate(id, room -> {
+            if (room.getStatus() != RoomType.RoomStatus.INACTIVE) {
+                throw new ResourceConflictException("Hãy chuyển loại phòng sang INACTIVE trước khi xóa");
+            }
+            rooms.delete(room);
+            rooms.flush(); // Referenced rooms must fail here; do not cascade children.
+            return null;
+        });
+    }
+
+    private <T> T mutate(Long id, java.util.function.Function<RoomType, T> operation) {
+        User actor = requireActor();
+        if (id == null || id <= 0) {
+            throw new InvalidRequestException("id phải là số dương");
+        }
+        try {
+            RoomType candidate = rooms.findById(id).orElseThrow(this::roomNotFound);
+            Property candidateProperty = candidate.getProperty();
+            Long propertyId = candidateProperty.getId();
+            Long partnerId = candidateProperty.getPartner().getId();
+            requireRoomOwner(actor, candidateProperty.getPartner());
+            Partner partner = partners.findLockedById(partnerId).orElseThrow(this::roomNotFound);
+            entityManager.refresh(partner);
+            requireRoomOwner(actor, partner);
+            requireActivePartner(actor, partner);
+            Property property = properties.findLockedById(propertyId).orElseThrow(this::roomNotFound);
+            entityManager.refresh(property);
+            if (!partnerId.equals(property.getPartner().getId())) {
+                throw new ResourceConflictException("Chủ sở hữu chỗ nghỉ đã thay đổi, hãy thử lại");
+            }
+            RoomType room = rooms.findLockedById(id).orElseThrow(this::roomNotFound);
+            entityManager.refresh(room);
+            if (!propertyId.equals(room.getProperty().getId())) {
+                throw new ResourceConflictException("Chỗ nghỉ của loại phòng đã thay đổi, hãy thử lại");
+            }
+            return operation.apply(room);
+        } catch (PessimisticLockingFailureException | PessimisticLockException | LockTimeoutException ex) {
+            throw new ResourceConflictException("Loại phòng đang được xử lý, vui lòng thử lại", ex);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResourceConflictException(
+                    "Loại phòng đang được tham chiếu hoặc dữ liệu xung đột, không thể thay đổi", ex);
+        }
+    }
+
+    private ResourceNotFoundException roomNotFound() {
+        return new ResourceNotFoundException("Không tìm thấy loại phòng");
+    }
+
+    private void requireRoomOwner(User actor, Partner partner) {
+        if (actor.getRole() != User.UserRole.ADMIN && !actor.getId().equals(partner.getUserId())) {
+            throw roomNotFound();
+        }
     }
 
     private User requireActor() {
