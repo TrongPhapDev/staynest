@@ -126,6 +126,12 @@ public class SecurityConfig {
                         // /api/v1/auth/refresh
                         .requestMatchers("/api/v1/admin/properties", "/api/v1/admin/properties/**")
                         .hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/properties/*")
+                        .hasAnyRole("PARTNER", "ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/properties/*")
+                        .hasAnyRole("PARTNER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/v1/properties/*/submit", "/api/v1/properties/*/deactivate")
+                        .hasAnyRole("PARTNER", "ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/properties")
                         .hasAnyRole("PARTNER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/properties/mine", "/api/v1/properties/mine/**")
