@@ -27,7 +27,7 @@ import vn.staynest.security.SecurityUtil;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-// Real Service decisions; mock repositories/EntityManager do not prove MySQL serialization or rollback.
+                                                                                                        
 @ExtendWith(MockitoExtension.class)
 class PropertyAdminServiceTest {
     @Mock PropertyRepository properties;
@@ -69,13 +69,13 @@ class PropertyAdminServiceTest {
     Page<Property> resultPage() { return new PageImpl<>(List.of(property()), page(), 1); }
 
     @Test void approvePendingActivatesAndClearsOldNote() {
-        // Arrange: active Admin, active Partner, Property waiting for moderation.
+                                                                                  
         Property p = pending(); p.setModerationNote("Old draft note");
 
-        // Act: run the real decision logic.
+                                            
         var result = service.approve(19L);
 
-        // Assert: only the Property state changes; no role/Partner mutation.
+                                                                             
         assertEquals("ACTIVE", result.property().status());
         assertTrue(p.getEverPublished(), "Approval must preserve publication history for draft deletion checks");
         assertNull(result.moderationNote());
@@ -187,12 +187,12 @@ class PropertyAdminServiceTest {
     }
 
     @Test void refreshedStateWinsOverStalePendingInPersistenceContext() {
-        // Arrange: the initially loaded object says PENDING, refresh reveals another decision.
+                                                                                               
         Property p = pending();
         doAnswer(call -> { if (call.getArgument(0) == p) p.setStatus(Property.PropertyStatus.REJECTED); return null; })
                 .when(em).refresh(any());
 
-        // Act + Assert: never overwrite the decision seen after acquiring the locks.
+                                                                                     
         assertThrows(ResourceConflictException.class, () -> service.approve(19L));
         assertEquals(Property.PropertyStatus.REJECTED, p.getStatus());
         verify(properties, never()).flush();
@@ -232,7 +232,7 @@ class PropertyAdminServiceTest {
     @Test void flushFailurePropagatesToTransactionBoundary() {
         pending(); doThrow(new IllegalStateException("simulated insert failure")).when(properties).flush();
         assertThrows(IllegalStateException.class, () -> service.approve(19L));
-        // The mock object mutation is not proof of SQL rollback; integration tests must verify DB state.
+                                                                                                         
     }
 
     @Test void lockConflictsBecomeSafeRetryableBusinessConflict() {

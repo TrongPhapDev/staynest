@@ -13,7 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test") // dùng application-test.yml (DB test riêng)
+@ActiveProfiles("test")                                             
 class SecurityConfigTest {
 
     @Autowired
@@ -21,9 +21,9 @@ class SecurityConfigTest {
 
     @Test
     void publicAuthRoute_khongCanToken() throws Exception {
-        // Route /api/v1/auth/** là public → Security KHÔNG chặn → không ra 401/403
-        // GlobalExceptionHandler trả 500 khi không có Controller
-        // Điều quan trọng: KHÔNG phải 401 (Unauthorized) hay 403 (Forbidden)
+                                                                                   
+                                                                 
+                                                                             
         mockMvc.perform(post("/api/v1/auth/login"))
                 .andExpect(result -> {
                     int status = result.getResponse().getStatus();

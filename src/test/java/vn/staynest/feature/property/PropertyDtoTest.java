@@ -30,7 +30,7 @@ class PropertyDtoTest {
     }
     @AfterAll static void close() { factory.close(); }
 
-    // Reflection keeps the review test compilable while the city component/package is incomplete.
+                                                                                                  
     Object request(Long partnerId, BigDecimal latitude, BigDecimal longitude) throws Exception {
         var values = new HashMap<String, Object>();
         values.put("partnerId", partnerId);

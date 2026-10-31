@@ -26,7 +26,7 @@ import vn.staynest.security.SecurityUtil;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-// Service decision tests on production code; no Spring proxy, database, locking or commit evidence.
+                                                                                                    
 @ExtendWith(MockitoExtension.class)
 class PartnerAdminServiceTest {
     @Mock PartnerRepository partners;

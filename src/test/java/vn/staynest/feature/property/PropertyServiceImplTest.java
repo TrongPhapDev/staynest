@@ -24,7 +24,7 @@ import vn.staynest.security.SecurityUtil;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
-// Pure decisions/propagation; no transaction proxy, SQL lock or DB rollback proof.
+                                                                                   
 @ExtendWith(MockitoExtension.class)
 class PropertyServiceImplTest {
     @Mock PropertyRepository properties;
@@ -217,7 +217,7 @@ class PropertyServiceImplTest {
         verifyNoInteractions(properties, partners);
     }
 
-    // Small Spring context with mocks only: proves discovery/injection, not DB transactions.
+                                                                                             
     @Test void componentScanRegistersServiceForControllerInjection() {
         try (var context = new AnnotationConfigApplicationContext()) {
             context.registerBean(PropertyRepository.class, () -> properties);

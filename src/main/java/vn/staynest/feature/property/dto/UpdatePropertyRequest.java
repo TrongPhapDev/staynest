@@ -5,10 +5,10 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.*;
 import vn.staynest.feature.property.Property;
 
-/**
- * Edits the content as one form. Required fields must be sent; nullable fields
- * can be cleared.
- */
+   
+                                                                               
+                  
+   
 public record UpdatePropertyRequest(
         @NotBlank @Size(max = 255) String name,
         @NotNull Property.PropertyType propertyType,

@@ -27,7 +27,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-// Source Controller + Security with mocked Service/JWT; no DB writes or transaction proof.
+                                                                                           
 @WebMvcTest(PropertyController.class)
 @Import({SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class})
 class PropertyControllerHttpTest {

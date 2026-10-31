@@ -60,7 +60,7 @@ class PartnerServiceImplTest {
         when(partnerRepository.saveAndFlush(any(Partner.class))).thenAnswer(invocation -> {
             Partner partner = invocation.getArgument(0);
             partner.setId(7L);
-            // Fixtures only; no claim of actual JPA lifecycle/DB behavior.
+                                                                           
             partner.setCreatedAt(Instant.parse("2026-10-16T00:00:00Z"));
             partner.setUpdatedAt(partner.getCreatedAt());
             return partner;
@@ -158,7 +158,7 @@ class PartnerServiceImplTest {
         when(userRepository.save(target)).thenThrow(new IllegalStateException("simulated write failure"));
         assertThrows(IllegalStateException.class,
                 () -> service.create(new CreatePartnerRequest(2L, "StayNest")));
-        // This checks propagation only. A mock cannot prove DB rollback.
+                                                                         
     }
 
     @Test

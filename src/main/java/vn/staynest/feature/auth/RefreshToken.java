@@ -17,7 +17,7 @@ public class RefreshToken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // Lưu SHA-256 hash của refesh token - không lưu plain text
+                                                               
     @Column(name = "token_hash", nullable = false, unique = true, length = 64)
     private String tokenHash;
 

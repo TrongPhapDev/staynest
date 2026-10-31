@@ -14,49 +14,49 @@ import vn.staynest.dto.ApiResponse;
 
 import java.util.stream.Collectors;
 
-// @RestControllerAdvice = @ControllerAdvice + @ResponseBody
-// Áp dụng cho tất cả @RestController trong project
+                                                            
+                                                   
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-        // Bắt lỗi 404 — không tìm thấy resource
+                                                
         @ExceptionHandler(ResourceNotFoundException.class)
         public ResponseEntity<ApiResponse<Void>> handleNotFound(ResourceNotFoundException ex) {
                 return ResponseEntity
-                                .status(HttpStatus.NOT_FOUND) // 404
+                                .status(HttpStatus.NOT_FOUND)       
                                 .body(ApiResponse.error(404, ex.getMessage()));
         }
 
-        // Bắt lỗi 409 — dữ liệu bị trùng (email, mã coupon...)
+                                                               
         @ExceptionHandler(DuplicateResourceException.class)
         public ResponseEntity<ApiResponse<Void>> handleDuplicate(DuplicateResourceException ex) {
                 return ResponseEntity
-                                .status(HttpStatus.CONFLICT) // 409
+                                .status(HttpStatus.CONFLICT)       
                                 .body(ApiResponse.error(409, ex.getMessage()));
         }
 
-        // Bắt lỗi 400 — request không hợp lệ
+                                             
         @ExceptionHandler(InvalidRequestException.class)
         public ResponseEntity<ApiResponse<Void>> handleInvalidRequest(InvalidRequestException ex) {
                 return ResponseEntity
-                                .status(HttpStatus.BAD_REQUEST) // 400
+                                .status(HttpStatus.BAD_REQUEST)       
                                 .body(ApiResponse.error(400, ex.getMessage()));
         }
 
-        // Bắt lỗi 409 — không đủ phòng (double booking)
+                                                        
         @ExceptionHandler(InsufficientRoomsException.class)
         public ResponseEntity<ApiResponse<Void>> handleInsufficientRooms(InsufficientRoomsException ex) {
                 return ResponseEntity
-                                .status(HttpStatus.CONFLICT) // 409
+                                .status(HttpStatus.CONFLICT)       
                                 .body(ApiResponse.error(409, ex.getMessage()));
         }
 
-        // Bắt lỗi 400 — Bean Validation thất bại (@NotNull, @NotBlank, @Min...)
-        // Spring tự throw exception này khi @Valid trên @RequestBody fails
+                                                                                
+                                                                           
         @ExceptionHandler(MethodArgumentNotValidException.class)
         public ResponseEntity<ApiResponse<Void>> handleValidation(MethodArgumentNotValidException ex) {
-                // Gom tất cả field errors thành 1 string
-                // VD: "email: must not be blank; password: size must be between 6 and 50"
+                                                         
+                                                                                          
                 String message = ex.getBindingResult()
                                 .getFieldErrors()
                                 .stream()
@@ -64,15 +64,15 @@ public class GlobalExceptionHandler {
                                 .collect(Collectors.joining("; "));
 
                 return ResponseEntity
-                                .status(HttpStatus.BAD_REQUEST) // 400
+                                .status(HttpStatus.BAD_REQUEST)       
                                 .body(ApiResponse.error(400, message));
         }
 
-        // Bắt tất cả lỗi không xác định — trả 500
+                                                  
         @ExceptionHandler(Exception.class)
         public ResponseEntity<ApiResponse<Void>> handleGeneral(Exception ex) {
                 return ResponseEntity
-                                .status(HttpStatus.INTERNAL_SERVER_ERROR) // 500
+                                .status(HttpStatus.INTERNAL_SERVER_ERROR)       
                                 .body(ApiResponse.error(500, "Internal server error: " + ex.getMessage()));
         }
 
@@ -85,7 +85,7 @@ public class GlobalExceptionHandler {
         @ExceptionHandler(InvalidRefreshTokenException.class)
         public ResponseEntity<ApiResponse<Void>> handleInvalidRefreshToken(
                         InvalidRefreshTokenException ex) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED) // HTTP 401
+                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)            
                                 .body(ApiResponse.error(401, ex.getMessage()));
         }
 

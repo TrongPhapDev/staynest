@@ -7,7 +7,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
-// TODO: thêm test cases khi Controller xong
+                                            
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -18,6 +18,6 @@ class FileControllerIntegrationTest {
 
     @Test
     void placeholder() {
-        // Chưa implement — viết test khi code controller xong
+                                                              
     }
 }

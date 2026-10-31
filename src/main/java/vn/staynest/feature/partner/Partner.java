@@ -15,12 +15,12 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 @Entity
-@Table(name = "partners", uniqueConstraints = @UniqueConstraint(name = "uk_partners_user_id", columnNames = "user_id")) // mot
-                                                                                                                        // user
-                                                                                                                        // toi
-                                                                                                                        // da
-                                                                                                                        // 1
-                                                                                                                        // partner
+@Table(name = "partners", uniqueConstraints = @UniqueConstraint(name = "uk_partners_user_id", columnNames = "user_id"))       
+                                                                                                                               
+                                                                                                                              
+                                                                                                                             
+                                                                                                                            
+                                                                                                                                  
 public class Partner {
     public enum PartnerStatus {
         PENDING,
@@ -38,7 +38,7 @@ public class Partner {
     @Column(name = "company_name", nullable = false, length = 200)
     private String companyName;
 
-    @Enumerated(EnumType.STRING) // luu active, khong luu vi tri cua enum
+    @Enumerated(EnumType.STRING)                                         
     @Column(name = "status", nullable = false, length = 20)
     private PartnerStatus status;
 

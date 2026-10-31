@@ -24,15 +24,15 @@ public class CustomUserDetailsService implements UserDetailsService {
                         "Không tìm thấy tài khoản với email " + email));
 
         return org.springframework.security.core.userdetails.User
-                .withUsername(user.getEmail()) // username = email
-                .password(user.getPasswordHash()) // password = passwordHash
+                .withUsername(user.getEmail())                    
+                .password(user.getPasswordHash())                           
                 .authorities(List.of(
                         new SimpleGrantedAuthority("ROLE_" +
-                                user.getRole().name()) // role = ROLE_ + role
-                )) // ⑦ Spring Security yêu cầu authority có prefix "ROLE_"
-                   // user.getRole() = UserRole.PARTNER
-                   // → "ROLE_PARTNER"
-                   // hasRole("PARTNER") ≡ hasAuthority("ROLE_PARTNER")
+                                user.getRole().name())                       
+                ))                                                         
+                                                       
+                                      
+                                                                       
                 .build();
     }
 }

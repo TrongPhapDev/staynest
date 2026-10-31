@@ -50,15 +50,15 @@ class PropertyCatalogServiceTest {
     }
 
     @Test void listAlwaysQueriesBothActiveStatusesBeforePagination() {
-        // Arrange: fake Repository result for the public visibility predicate, not all properties.
+                                                                                                   
         when(properties.findAllByStatusAndPartner_Status(Property.PropertyStatus.ACTIVE,
                 Partner.PartnerStatus.ACTIVE, page(0, 10)))
                 .thenReturn(new PageImpl<>(List.of(activeProperty()), page(0, 10), 21));
 
-        // Act: execute the real catalog Service.
+                                                 
         var result = service.list(0, 10);
 
-        // Assert: metadata belongs to the scoped DB result, not content.size().
+                                                                                
         assertEquals(21, result.meta().totalElements());
         assertEquals(3, result.meta().totalPages());
         assertEquals(19L, result.content().getFirst().id());
@@ -74,7 +74,7 @@ class PropertyCatalogServiceTest {
     }
 
     @Test void hiddenAndMissingDetailUseSame404WithoutUnscopedFallback() {
-        // Arrange: no result inside the public scope. Mock does not prove the SQL JOIN itself.
+                                                                                               
         when(properties.findByIdAndStatusAndPartner_Status(19L, Property.PropertyStatus.ACTIVE,
                 Partner.PartnerStatus.ACTIVE)).thenReturn(Optional.empty());
 
@@ -96,7 +96,7 @@ class PropertyCatalogServiceTest {
         assertThrows(ResourceNotFoundException.class, () -> service.getById(19L));
         verify(properties, times(2)).findByIdAndStatusAndPartner_Status(19L, Property.PropertyStatus.ACTIVE,
                 Partner.PartnerStatus.ACTIVE);
-        // Controlled mock result changes, not evidence of MySQL isolation or a real suspension race.
+                                                                                                     
     }
 
     @Test void invalidPageAndSizeAre400BeforeQuery() {

@@ -6,7 +6,7 @@ import jakarta.persistence.*;
 @Entity
 @Table(name = "users")
 public class User {
-    // Khai báo enum UserRole bên trong (hoặc file riêng)
+                                                         
     public enum UserRole {
         GUEST,
         PARTNER,
@@ -45,7 +45,7 @@ public class User {
     @Column(name = "status", nullable = false, length = 20)
     private UserStatus status = UserStatus.ACTIVE;
 
-    // constructor roong (JPA bat buoc)
+                                       
     public User() {
     }
 
@@ -61,7 +61,7 @@ public class User {
         this.updatedAt = LocalDateTime.now();
     }
 
-    // getters and setters
+                          
     public Long getId() {
         return this.id;
     }

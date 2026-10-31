@@ -168,10 +168,10 @@ public class PropertyServiceImpl implements PropertyService {
             ownerUserId = actor.getId();
         }
 
-        // UserRepository hiện gắn PESSIMISTIC_WRITE trực tiếp lên findById.
+                                                                            
         User owner = userRepository.findById(ownerUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy User chủ sở hữu"));
-        entityManager.refresh(owner); // Dòng đã khóa; đọc lại state trong persistence context.
+        entityManager.refresh(owner);                                                          
 
         if (owner.getRole() != User.UserRole.PARTNER
                 || owner.getStatus() != User.UserStatus.ACTIVE) {

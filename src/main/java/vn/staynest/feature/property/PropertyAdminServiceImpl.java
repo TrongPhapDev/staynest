@@ -101,14 +101,14 @@ public class PropertyAdminServiceImpl implements PropertyAdminService {
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chỗ nghỉ"));
             Long partnerId = candidate.getPartner().getId();
 
-            // Lock parent before child, compatible with create and Partner status updates.
+                                                                                           
             Partner partner = partnerRepository.findLockedById(partnerId)
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy Partner"));
             entityManager.refresh(partner);
             Property property = propertyRepository.findLockedById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chỗ nghỉ"));
-            // The initial findById may already have placed a stale instance in this
-            // context.
+                                                                                    
+                       
             entityManager.refresh(property);
 
             if (!partnerId.equals(property.getPartner().getId())) {

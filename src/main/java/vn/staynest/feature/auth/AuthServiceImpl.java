@@ -1,4 +1,4 @@
-// AuthServiceImpl.java
+                       
 package vn.staynest.feature.auth;
 
 import jakarta.servlet.http.Cookie;
@@ -55,32 +55,32 @@ public class AuthServiceImpl implements AuthService {
         this.jwtConfig = jwtConfig;
     }
 
-    // register
+               
 
     @Override
-    @Transactional // nếu save() lỗi -> rollback, không để data nửa vời
+    @Transactional                                                     
     public RegisterResponse register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email()))
-            // Check trước khi tạo — throw exception có nghĩa thay vì lỗi SQL unique
-            // constraint
+                                                                                    
+                         
             throw new DuplicateResourceException("Email đã được sử dụng: " + request.email());
 
         var user = new User();
         user.setEmail(request.email());
         user.setFullName(request.fullName());
-        user.setPasswordHash(passwordEncoder.encode(request.password())); // hash trước khi lưu
+        user.setPasswordHash(passwordEncoder.encode(request.password()));                      
 
-        user.setRole(User.UserRole.GUEST); // register luôn tạo guest - client không được chọn role
+        user.setRole(User.UserRole.GUEST);                                                         
 
         return RegisterResponse.fromEntity(userRepository.save(user));
     }
 
-    // login
+            
     @Override
     @Transactional
     public LoginResponse login(LoginRequest request, HttpServletResponse response) {
-        // Spring security verify email + password - nếu sai -> badcredentialException
-        // -> 401
+                                                                                      
+                 
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.email(), request.password()));
 
@@ -89,14 +89,14 @@ public class AuthServiceImpl implements AuthService {
 
         String accessToken = generateAccessToken(user);
         String refreshTokenValue = generateRefreshToken(user);
-        // lưu hash vào DB trả plain về client
+                                              
         setRefreshTokenCookie(response, refreshTokenValue);
-        // Httponly cookie cho browser spa
+                                          
 
         return buildLoginResponse(user, accessToken);
     }
 
-    // refresh
+              
     @Override
     @Transactional
     public LoginResponse refresh(HttpServletRequest request, HttpServletResponse response) {
@@ -112,7 +112,7 @@ public class AuthServiceImpl implements AuthService {
             throw new InvalidRefreshTokenException("Refresh token đã bị thu hồi");
         }
 
-        // phải nằm trong tương lai bằng hiện tại cũng hết hạn
+                                                              
         if (!storedToken.getExpiresAt().isAfter(LocalDateTime.now())) {
             throw new InvalidRefreshTokenException("Refresh token đã hết hạn");
         }
@@ -131,7 +131,7 @@ public class AuthServiceImpl implements AuthService {
         return buildLoginResponse(user, newAccessToken);
     }
 
-    // logout
+             
     @Override
     @Transactional
     public void logout(HttpServletRequest request, HttpServletResponse response) {
@@ -145,12 +145,12 @@ public class AuthServiceImpl implements AuthService {
                         refreshTokenRepository.save(token);
                     });
         }
-        clearRefreshTokenCookie(response); // clear cookie dù có token hay không
+        clearRefreshTokenCookie(response);                                      
     }
 
-    // get me
+             
     @Override
-    @Transactional(readOnly = true) // readOnly=true -> Hibernate không track changes -> nhanh hơn
+    @Transactional(readOnly = true)                                                               
     public AuthUserResponse getMe(String email) {
         return userRepository.findByEmail(email)
                 .map(AuthUserResponse::fromEntity)
@@ -158,30 +158,30 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private String generateAccessToken(User user) {
-        Instant now = Instant.now(); // ① Dùng chung một mốc thời gian.
+        Instant now = Instant.now();                                   
 
         var claims = JwtClaimsSet.builder()
-                .subject(user.getEmail()) // ② /auth/me đang dùng subject là email.
+                .subject(user.getEmail())                                          
                 .claim("userId", user.getId())
-                .claim("role", user.getRole().name()) // ③ SecurityConfig đọc claim role.
+                .claim("role", user.getRole().name())                                    
                 .issuedAt(now)
                 .expiresAt(
                         now.plusMillis(jwtConfig.getAccessTokenExpiration()))
                 .build();
 
         var header = JwsHeader
-                .with(MacAlgorithm.HS256) // ④ Khớp JwtDecoder hiện tại.
+                .with(MacAlgorithm.HS256)                               
                 .type("JWT")
                 .build();
 
         return jwtEncoder
-                .encode(JwtEncoderParameters.from(header, claims)) // ⑤ Ký token.
+                .encode(JwtEncoderParameters.from(header, claims))               
                 .getTokenValue();
     }
 
     private LoginResponse buildLoginResponse(User user, String accessToken) {
         long expiresIn = Duration
-                .ofMillis(jwtConfig.getAccessTokenExpiration()) // config dang la ms
+                .ofMillis(jwtConfig.getAccessTokenExpiration())                     
                 .toSeconds();
 
         return new LoginResponse(
@@ -191,11 +191,11 @@ public class AuthServiceImpl implements AuthService {
     }
 
     private String generateRefreshToken(User user) {
-        // 32 byte ngau nhien = 256 bit
+                                       
         byte[] randomBytes = new byte[32];
         secureRandom.nextBytes(randomBytes);
 
-        // chuyen byte thanh cuoi phu hop cho cookie/url
+                                                        
         String tokenValue = Base64.getUrlEncoder()
                 .withoutPadding()
                 .encodeToString(randomBytes);
@@ -205,12 +205,12 @@ public class AuthServiceImpl implements AuthService {
 
         var refreshToken = new RefreshToken();
         refreshToken.setUserId(user.getId());
-        refreshToken.setTokenHash(sha256(tokenValue)); // DB van chi luu hash
+        refreshToken.setTokenHash(sha256(tokenValue));                       
         refreshToken.setExpiresAt(LocalDateTime.now().plus(refreshTtl));
         refreshToken.setRevoked(false);
         refreshTokenRepository.save(refreshToken);
 
-        return tokenValue; // raw token duoc helper cookie gui cho client
+        return tokenValue;                                               
     }
 
     private String sha256(String input) {
@@ -236,7 +236,7 @@ public class AuthServiceImpl implements AuthService {
         var cookie = new Cookie("refresh_token", "");
         cookie.setHttpOnly(true);
         cookie.setPath("/api/v1/auth");
-        cookie.setMaxAge(0); // maxAge=0 -> browser xoa cookie ngay
+        cookie.setMaxAge(0);                                       
         response.addCookie(cookie);
     }
 

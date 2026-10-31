@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import jakarta.validation.constraints.*;
 import vn.staynest.feature.roomtype.RoomType;
 
-/** Full editable form; propertyId is deliberately absent. */
+                                                             
 public record UpdateRoomTypeRequest(
                 @NotBlank @Size(max = 150) String name,
                 @Size(max = 10000) String description,

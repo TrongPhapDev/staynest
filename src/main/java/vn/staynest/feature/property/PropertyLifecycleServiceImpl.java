@@ -50,8 +50,8 @@ public class PropertyLifecycleServiceImpl implements PropertyLifecycleService {
                 throw new InvalidRequestException("Thông tin chỗ nghỉ không hợp lệ");
             }
             boolean active = property.getStatus() == Property.PropertyStatus.ACTIVE;
-            // City and coordinates also locate the property: prevent bypass via a different
-            // field.
+                                                                                            
+                     
             boolean reviewRequired = !Objects.equals(property.getAddress(), request.address().trim())
                     || property.getPropertyType() != request.propertyType()
                     || !Objects.equals(property.getCity(), request.city().trim())
@@ -118,7 +118,7 @@ public class PropertyLifecycleServiceImpl implements PropertyLifecycleService {
             }
             try {
                 properties.delete(property);
-                properties.flush(); // FK violations must happen before a successful response.
+                properties.flush();                                                           
             } catch (DataIntegrityViolationException ex) {
                 throw new ResourceConflictException("Chỗ nghỉ đang được tham chiếu, không thể xóa", ex);
             }
@@ -139,8 +139,8 @@ public class PropertyLifecycleServiceImpl implements PropertyLifecycleService {
         try {
             Property candidate = properties.findById(id).orElseThrow(this::notFound);
             Long partnerId = candidate.getPartner().getId();
-            // Hide another owner's resource before locking it; recheck after acquiring
-            // locks.
+                                                                                       
+                     
             requireOwner(actor, candidate.getPartner());
             Partner partner = partners.findLockedById(partnerId).orElseThrow(this::notFound);
             entityManager.refresh(partner);

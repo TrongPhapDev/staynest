@@ -55,13 +55,13 @@ class AuthServiceImplTest {
 
         @BeforeEach
         void setUp() {
-                // ① Khóa chỉ dùng cho test, không phải secret của ứng dụng.
+                                                                            
                 var key = new SecretKeySpec(
                                 "staynest-unit-test-key-at-least-32-bytes"
                                                 .getBytes(StandardCharsets.UTF_8),
                                 "HmacSHA256");
 
-                // ② Dùng encoder/decoder thật để kiểm tra chữ ký HS256.
+                                                                        
                 var encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
 
                 decoder = NimbusJwtDecoder.withSecretKey(key)
@@ -101,7 +101,7 @@ class AuthServiceImplTest {
                                 response);
                 var afterIssue = LocalDateTime.now();
 
-                // ③ Decode thật: sai chữ ký hoặc thuật toán sẽ làm test lỗi.
+                                                                             
                 var jwt = decoder.decode(result.accessToken());
 
                 assertEquals(user.getEmail(), jwt.getSubject());
@@ -115,7 +115,7 @@ class AuthServiceImplTest {
                 assertEquals(user.getId(), result.user().id());
                 assertEquals(user.getEmail(), result.user().email());
 
-                // ④ Refresh token vẫn được cấp qua cookie.
+                                                           
                 var cookie = response.getCookie("refresh_token");
                 assertNotNull(cookie);
                 assertTrue(cookie.isHttpOnly());
@@ -144,17 +144,17 @@ class AuthServiceImplTest {
                                                 new LoginRequest("test@example.com", "wrong-password"),
                                                 response));
 
-                // ⑤ Xác thực thất bại thì không được tiếp tục cấp token.
+                                                                         
                 verifyNoInteractions(userRepository, refreshTokenRepository);
                 assertNull(response.getCookie("refresh_token"));
         }
 
-        // Token mẫu và SHA-256 tương ứng, chỉ dùng cho test.
+                                                             
         private static final String LOGOUT_RAW_TOKEN = "refresh-token-for-logout-test";
 
         private static final String LOGOUT_TOKEN_HASH = "67f87987695023da7e1fe3865a9d2c8de1a3f7527c0f6490023ddfd9ebc6721c";
 
-        // Tạo request giả có cookie giống request từ client.
+                                                             
         private MockHttpServletRequest requestWithRefreshCookie() {
                 var request = new MockHttpServletRequest();
 
@@ -164,7 +164,7 @@ class AuthServiceImplTest {
                 return request;
         }
 
-        // Kiểm tra response có yêu cầu client xóa đúng cookie.
+                                                               
         private void assertRefreshCookieCleared(
                         MockHttpServletResponse response) {
 
@@ -179,7 +179,7 @@ class AuthServiceImplTest {
 
         @Test
         void logout_validCookie_revokesStoredTokenAndClearsCookie() {
-                // GIVEN: DB giả có token chưa bị thu hồi.
+                                                          
                 var storedToken = new RefreshToken();
                 storedToken.setTokenHash(LOGOUT_TOKEN_HASH);
                 storedToken.setRevoked(false);
@@ -189,10 +189,10 @@ class AuthServiceImplTest {
 
                 var response = new MockHttpServletResponse();
 
-                // WHEN: client gửi cookie chứa token gốc để logout.
+                                                                    
                 service.logout(requestWithRefreshCookie(), response);
 
-                // THEN: service tìm bằng hash, thu hồi và lưu token.
+                                                                     
                 verify(refreshTokenRepository)
                                 .findByTokenHash(LOGOUT_TOKEN_HASH);
 
@@ -218,7 +218,7 @@ class AuthServiceImplTest {
 
         @Test
         void logout_unknownCookie_clearsCookieWithoutSaving() {
-                // DB giả không có bản ghi tương ứng.
+                                                     
                 when(refreshTokenRepository.findByTokenHash(LOGOUT_TOKEN_HASH))
                                 .thenReturn(Optional.empty());
 
@@ -371,7 +371,7 @@ class AuthServiceImplTest {
         var result = service.refresh(refreshRequest(REFRESH_RAW_TOKEN), response);
         var afterIssue = LocalDateTime.now();
 
-        // JWT decoder thật đã được khởi tạo trong setUp() hiện có.
+                                                                   
         var jwt = decoder.decode(result.accessToken());
         assertEquals(user.getEmail(), jwt.getSubject());
         assertEquals("GUEST", jwt.getClaimAsString("role"));
@@ -388,7 +388,7 @@ class AuthServiceImplTest {
         assertEquals("/api/v1/auth", cookie.getPath());
         assertTrue(oldToken.getRevoked());
 
-        // Hai lần lưu: thu hồi token cũ và lưu token mới.
+                                                          
         var captor = ArgumentCaptor.forClass(RefreshToken.class);
         verify(refreshTokenRepository, times(2)).save(captor.capture());
         var newToken = captor.getAllValues().stream()
@@ -399,7 +399,7 @@ class AuthServiceImplTest {
         assertFalse(newToken.getRevoked());
         assertRefreshTokenPolicy(cookie, newToken, beforeIssue, afterIssue);
 
-        // Dùng lại T1 sau khi refresh thành công phải bị từ chối.
+                                                                  
         assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
                 "Refresh token đã bị thu hồi");
     }
@@ -419,7 +419,7 @@ class AuthServiceImplTest {
         assertEquals(expectedHash, storedToken.getTokenHash());
         assertNotEquals(cookie.getValue(), storedToken.getTokenHash());
 
-        // Thời điểm cấp nằm giữa hai mốc bao quanh lời gọi service.
+                                                                    
         assertFalse(storedToken.getExpiresAt().isBefore(beforeIssue.plusDays(3)));
         assertFalse(storedToken.getExpiresAt().isAfter(afterIssue.plusDays(3)));
     }

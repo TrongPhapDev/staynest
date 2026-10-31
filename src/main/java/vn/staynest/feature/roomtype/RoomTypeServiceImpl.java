@@ -61,7 +61,7 @@ public class RoomTypeServiceImpl implements RoomTypeService {
             Property candidate = properties.findById(request.propertyId()).orElseThrow(this::notFound);
             requireOwner(actor, candidate.getPartner());
             Long partnerId = candidate.getPartner().getId();
-            // Same parent -> child order as Property lifecycle and moderation.
+                                                                               
             Partner partner = partners.findLockedById(partnerId).orElseThrow(this::notFound);
             entityManager.refresh(partner);
             requireOwner(actor, partner);
@@ -99,8 +99,8 @@ public class RoomTypeServiceImpl implements RoomTypeService {
         }
         Property property = properties.findById(propertyId).orElseThrow(this::notFound);
         requireOwner(actor, property.getPartner());
-        // Admin may inspect a suspended Partner's data; write operations still require
-        // ACTIVE.
+                                                                                       
+                  
         if (actor.getRole() != User.UserRole.ADMIN) {
             requireActivePartner(actor, property.getPartner());
         }
@@ -136,7 +136,7 @@ public class RoomTypeServiceImpl implements RoomTypeService {
                 throw new ResourceConflictException("Hãy chuyển loại phòng sang INACTIVE trước khi xóa");
             }
             rooms.delete(room);
-            rooms.flush(); // Referenced rooms must fail here; do not cascade children.
+            rooms.flush();                                                             
             return null;
         });
     }

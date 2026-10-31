@@ -15,7 +15,7 @@ import vn.staynest.feature.partner.Partner;
 import vn.staynest.feature.user.User;
 import static org.junit.jupiter.api.Assertions.*;
 
-// Offline ORM metadata/parser validation. No Spring application or database connection.
+                                                                                        
 class PropertyMappingTest {
     @Test
     void ormMetadataHasMandatoryNonUniquePartnerFkAndCatalogIndex() {

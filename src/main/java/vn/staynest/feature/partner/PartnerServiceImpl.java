@@ -53,7 +53,7 @@ public class PartnerServiceImpl implements PartnerService {
     }
 
     @Override
-    @PreAuthorize("hasRole('ADMIN')") // chan role JWT khong phai admin
+    @PreAuthorize("hasRole('ADMIN')")                                  
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public PartnerResponse create(CreatePartnerRequest request) {
         User actor = userRepository.findByEmail(securityUtil.getCurrentUserEmail())
@@ -82,14 +82,14 @@ public class PartnerServiceImpl implements PartnerService {
         var partner = new Partner();
         partner.setUserId(target.getId());
         partner.setCompanyName(request.companyName().trim());
-        partner.setStatus(Partner.PartnerStatus.PENDING); // do backend quyet dinh
+        partner.setStatus(Partner.PartnerStatus.PENDING);                         
 
         Partner savePartner = partnerRepository.saveAndFlush(partner);
 
         target.setRole(User.UserRole.PARTNER);
-        userRepository.save(target); // cung transaction voi tao partner
+        userRepository.save(target);                                    
 
-        return PartnerResponse.fromEntity(savePartner); // chi mapping
+        return PartnerResponse.fromEntity(savePartner);               
     }
 
     @Override

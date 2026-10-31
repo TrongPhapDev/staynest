@@ -65,7 +65,7 @@ public class Property {
     @Column(name = "moderation_note", length = 1000)
     private String moderationNote;
 
-    // null means legacy history is unknown: deletion must fail closed.
+                                                                       
     @Column(name = "ever_published")
     private Boolean everPublished;
 

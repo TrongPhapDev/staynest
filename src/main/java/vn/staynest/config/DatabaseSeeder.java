@@ -33,7 +33,7 @@ public class DatabaseSeeder implements ApplicationRunner {
     }
 
     private void seedUsers() {
-        // mật khẩu test:
+                         
         String hashedPassword = passwordEncoder.encode("Password123!");
 
         var guest = new User();
@@ -54,7 +54,7 @@ public class DatabaseSeeder implements ApplicationRunner {
         admin.setPasswordHash(hashedPassword);
         admin.setRole(User.UserRole.ADMIN);
 
-        // luu ca 3 trong 1 batch
+                                 
         userRepository.saveAll(java.util.List.of(guest, partner, admin));
     }
 

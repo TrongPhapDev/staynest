@@ -74,31 +74,31 @@ class PropertyMineServiceTest {
         verify(properties,never()).findAllByPartner_Id(eq(100L),any());
     }
     @Test void partnerDetailUsesOwnerConstraint() {
-        // Arrange: User 100 has Partner 7; the scoped Repository mock finds Property 19.
+                                                                                         
         own();
         when(properties.findByIdAndPartner_Id(19L, 7L)).thenReturn(Optional.of(property()));
 
-        // Act: execute real Service logic, not a mock Service.
+                                                               
         var result = service.getMineById(19L);
 
-        // Assert: correct resource and owner; no unscoped lookup for a Partner request.
+                                                                                        
         assertEquals(19L, result.id());
         assertEquals(7L, result.partnerId());
         verify(properties, never()).findById(any());
     }
     @Test void anotherOwnersOrMissingDetailReturnsSame404WithoutUnscopedLookup() {
-        // Arrange: the scoped query finds nothing. The mock does not execute SQL.
+                                                                                  
         own();
         when(properties.findByIdAndPartner_Id(999L, 7L)).thenReturn(Optional.empty());
 
-        // Act + Assert: absence is an error, never an invitation to query outside the scope.
+                                                                                             
         var error = assertThrows(ResourceNotFoundException.class, () -> service.getMineById(999L));
         assertEquals("Không tìm thấy chỗ nghỉ", error.getMessage());
         verify(properties, never()).findById(any());
     }
 
     @Test void concurrentReadsKeepEachRequestsOwnerLocal() throws Exception {
-        // A controlled overlap of real Service calls with fake repositories; no SQL/DB lock proof.
+                                                                                                   
         var emailForThread = new ThreadLocal<String>();
         when(security.getCurrentUserEmail()).thenAnswer(call -> emailForThread.get());
 
