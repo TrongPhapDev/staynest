@@ -16,4 +16,9 @@ public interface PropertyRepository extends JpaRepository<Property, Long> {
 
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     Optional<Property> findLockedById(Long id);
+    Page<Property> findAllByStatusAndPartner_Status(Property.PropertyStatus status,
+            vn.staynest.feature.partner.Partner.PartnerStatus partnerStatus, Pageable pageable);
+
+    Optional<Property> findByIdAndStatusAndPartner_Status(Long id, Property.PropertyStatus status,
+            vn.staynest.feature.partner.Partner.PartnerStatus partnerStatus);
 }

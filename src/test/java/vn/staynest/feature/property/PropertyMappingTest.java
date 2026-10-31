@@ -99,5 +99,17 @@ class PropertyMappingTest {
         assertNotNull(lock);
         assertEquals(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE, lock.value());
 
+        var catalogList = new PartTree("findAllByStatusAndPartner_Status", Property.class);
+        var publicPaths = new ArrayList<String>();
+        for (Part part : catalogList.getParts()) {
+            publicPaths.add(part.getProperty().toDotPath());
+        }
+        assertEquals(List.of("status", "partner.status"), publicPaths);
+        var catalogDetail = new PartTree("findByIdAndStatusAndPartner_Status", Property.class);
+        var publicDetailPaths = new ArrayList<String>();
+        for (Part part : catalogDetail.getParts()) {
+            publicDetailPaths.add(part.getProperty().toDotPath());
+        }
+        assertEquals(List.of("id", "status", "partner.status"), publicDetailPaths);
     }
 }
