@@ -65,6 +65,18 @@ public class Property {
     @Column(name = "moderation_note", length = 1000)
     private String moderationNote;
 
+    // null means legacy history is unknown: deletion must fail closed.
+    @Column(name = "ever_published")
+    private Boolean everPublished;
+
+    public Boolean getEverPublished() {
+        return everPublished;
+    }
+
+    public void markPublished() {
+        everPublished = true;
+    }
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -80,6 +92,9 @@ public class Property {
         Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
+        if (everPublished == null) {
+            everPublished = false;
+        }
         if (status == null) {
             status = PropertyStatus.PENDING;
         }

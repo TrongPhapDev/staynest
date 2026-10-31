@@ -50,6 +50,7 @@ class PropertyMappingTest {
             assertEquals("varchar(30)", type.getSqlType(metadata));
             var columns = table.getColumns().stream().collect(java.util.stream.Collectors.toMap(c -> c.getName(), c -> c));
             assertAll("Property schema contract",
+                () -> assertTrue(columns.containsKey("ever_published")),
                 () -> assertEquals("decimal(10,7)", columns.get("longitude").getSqlType(metadata), "longitude must be DECIMAL"),
                 () -> assertTrue(columns.containsKey("description"), "description column is missing"),
                 () -> assertEquals(java.util.Set.of("HOTEL","HOMESTAY","RESORT","VILLA"), java.util.Arrays.stream(Property.PropertyType.values()).map(Enum::name).collect(java.util.stream.Collectors.toSet())));
@@ -73,7 +74,7 @@ class PropertyMappingTest {
     }
 
     @Test
-    void derivedQueryNamesResolveOwnerPath() {
+    void derivedQueryNamesResolveOwnerPath() throws Exception {
         var owner = new PartTree("findAllByPartner_Id", Property.class);
         assertEquals("partner.id", owner.getParts().iterator().next().getProperty().toDotPath());
         var detail = new PartTree("findByIdAndPartner_Id", Property.class);
@@ -82,5 +83,21 @@ class PropertyMappingTest {
             paths.add(part.getProperty().toDotPath());
         }
         assertEquals(List.of("id", "partner.id"), paths);
+
+        var status = new PartTree("findAllByStatus", Property.class);
+        assertEquals("status", status.getParts().iterator().next().getProperty().toDotPath());
+        var moderation = new PartTree("findAllByStatusAndPartner_Id", Property.class);
+        var moderationPaths = new ArrayList<String>();
+        for (Part part : moderation.getParts()) {
+            moderationPaths.add(part.getProperty().toDotPath());
+        }
+        assertEquals(List.of("status", "partner.id"), moderationPaths);
+        var locked = new PartTree("findLockedById", Property.class);
+        assertEquals("id", locked.getParts().iterator().next().getProperty().toDotPath());
+        var lock = PropertyRepository.class.getMethod("findLockedById", Long.class)
+                .getAnnotation(org.springframework.data.jpa.repository.Lock.class);
+        assertNotNull(lock);
+        assertEquals(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE, lock.value());
+
     }
 }
