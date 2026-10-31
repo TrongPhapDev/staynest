@@ -124,6 +124,8 @@ public class SecurityConfig {
                         // Mọi route dưới /api/v1/auth đều public:
                         // POST /api/v1/auth/register, POST /api/v1/auth/login, POST
                         // /api/v1/auth/refresh
+                        .requestMatchers("/api/v1/admin/properties", "/api/v1/admin/properties/**")
+                        .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/properties")
                         .hasAnyRole("PARTNER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/properties/mine", "/api/v1/properties/mine/**")
