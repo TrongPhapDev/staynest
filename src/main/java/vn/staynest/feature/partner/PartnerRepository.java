@@ -21,4 +21,7 @@ public interface PartnerRepository extends JpaRepository<Partner, Long> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Partner> findLockedByUserId(Long userId);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    Optional<Partner> findSnapshotById(Long id);
 }

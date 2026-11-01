@@ -22,4 +22,7 @@ public interface RoomTypeRepository extends JpaRepository<RoomType, Long> {
         Optional<RoomType> findByIdAndStatusAndProperty_StatusAndProperty_Partner_Status(
                         Long id, RoomType.RoomStatus status, Property.PropertyStatus propertyStatus,
                         Partner.PartnerStatus partnerStatus);
+
+        @Lock(LockModeType.PESSIMISTIC_READ)
+        Optional<RoomType> findSnapshotById(Long id);
 }
