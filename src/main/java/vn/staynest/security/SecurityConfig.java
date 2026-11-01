@@ -124,7 +124,7 @@ public class SecurityConfig {
                                                                   
                                                                                     
                                                
-                        .requestMatchers("/api/v1/admin/properties", "/api/v1/admin/properties/**")
+                        .requestMatchers("/api/v1/admin/**")
                         .hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/v1/properties/*")
                         .hasAnyRole("PARTNER", "ADMIN")
@@ -139,16 +139,27 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/properties/**").permitAll()
                                                                        
                                                                                
-                        .requestMatchers(HttpMethod.POST, "/api/v1/room-types")
+                                                                                  
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/room-types/mine", "/api/v1/rate-plans/mine", "/api/v1/availability/mine")
                         .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/room-types/mine")
+                        .requestMatchers(HttpMethod.POST,
+                                "/api/v1/room-types", "/api/v1/rate-plans", "/api/v1/availability")
                         .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/v1/room-types/*")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/room-types/*", "/api/v1/rate-plans/*")
                         .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/room-types/*")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/room-types/*", "/api/v1/rate-plans/*")
                         .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/room-types/**").permitAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/v1/availability/bulk")
+                        .hasAnyRole("PARTNER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/room-types/**",
+                                "/api/v1/rate-plans/**", "/api/v1/availability")
+                        .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/reviews/property/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/cancellation-policies/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/v1/cancellation-policies").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/v1/cancellation-policies/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/cancellation-policies/*").hasRole("ADMIN")
 
                                                              
                         .requestMatchers(
