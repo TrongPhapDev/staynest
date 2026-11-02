@@ -15,7 +15,8 @@
     "test:journey": "node tests/booking-journey.cts",
     "test:home": "node tests/home-interactions.cts",
     "test:footer": "node tests/footer.cts",
-    "typecheck:tests": "tsc -p tsconfig.tests.json"
+    "typecheck:tests": "tsc -p tsconfig.tests.json",
+    "test:parity": "node tests/agoda-parity.cts"
   },
   "dependencies": {
     "next": "16.4.3",
