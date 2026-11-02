@@ -182,6 +182,28 @@ const available = [
       ),
     );
     checks.push("Mobile detail and options do not overflow");
+    for (const [label, target] of [
+      ["Tổng quan", "tong-quan"],
+      ["Vị trí", "vi-tri"],
+      ["Phòng & gói giá", "loai-phong"],
+      ["Thông tin cần biết", "luu-y-dat-phong"],
+    ]) {
+      const link = page
+        .getByRole("navigation", { name: "Khám phá chỗ nghỉ" })
+        .getByRole("link", { name: label, exact: true });
+      await link.click();
+      assert.equal(await link.getAttribute("aria-current"), "location");
+      assert.equal(
+        await page
+          .locator("#" + target)
+          .evaluate((el) => document.activeElement === el),
+        true,
+      );
+      assert.equal(new URL(page.url()).hash, "#" + target);
+    }
+    checks.push(
+      "Every property section link reaches content, updates selection and keyboard focus",
+    );
     await page.goto(`${baseUrl}/properties/7`);
     await page
       .getByRole("button", { name: "Xem gói giá", exact: true })
