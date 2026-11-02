@@ -1,18 +1,23 @@
 "use client";
 import { getPropertyCatalog, getRoomOptions } from "../lib/api/catalog";
-import type { PropertyDetailProperty as Property, PropertyDetailRoom as Room, PropertyDetailRate as Rate, PropertyDetailStock as Stock } from "../types/catalog";
+import type {
+  PropertyDetailProperty as Property,
+  PropertyDetailRoom as Room,
+  PropertyDetailRate as Rate,
+  PropertyDetailStock as Stock,
+} from "../types/catalog";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { StayImage } from "./stay-image";
 import { Icon } from "./icon";
-import { dateInVietnam } from "./search-form";
+import { dateInVietnam, SearchForm } from "./search-form";
+import { LoadingCards } from "./loading-cards";
+import { DetailDialog } from "./detail-dialog";
 import { BookingSteps, displayDate } from "./trip-ui";
 
 type Meta = { page: number; totalPages: number; totalElements: number };
 type Page<T> = { meta: Meta; content: T[] };
-
-
-
 
 type Trip = {
   checkIn: string;
@@ -77,12 +82,22 @@ export function PropertyDetail({
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
   const [retry, setRetry] = useState(0);
+  const [activeSection, setActiveSection] = useState("tong-quan");
   const [selected, setSelected] = useState<{
     room: Room;
     rate: Rate;
     draft: string;
   } | null>(null);
   const trip = readTrip(params);
+  useEffect(() => {
+    setSelected(null);
+  }, [
+    params.checkIn,
+    params.checkOut,
+    params.adults,
+    params.children,
+    params.rooms,
+  ]);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -109,10 +124,7 @@ export function PropertyDetail({
   if (loading)
     return (
       <main id="noi-dung-chinh" tabIndex={-1} className="container detail-main">
-        <div className="results-loading">
-          <div className="spinner" />
-          <p>Đang tải chỗ nghỉ và các loại phòng…</p>
-        </div>
+        <LoadingCards message="Đang tải chỗ nghỉ và các loại phòng…" />
       </main>
     );
   if (error || !data)
@@ -145,6 +157,36 @@ export function PropertyDetail({
   return (
     <main id="noi-dung-chinh" tabIndex={-1} className="container detail-main">
       <BookingSteps current={1} />
+      <div className="detail-search-bar">
+        <details className="detail-trip-editor">
+          <summary>
+            <span>
+              <Icon name="calendar" size={20} />
+              <span>
+                <strong>
+                  {trip
+                    ? `${displayDate(trip.checkIn)} → ${displayDate(trip.checkOut)}`
+                    : "Chọn ngày ở"}
+                </strong>
+                <small>
+                  {trip
+                    ? `${trip.nights} đêm · ${trip.rooms} phòng · ${trip.adults} người lớn${trip.children ? ` · ${trip.children} trẻ em` : ""}`
+                    : "Kiểm tra lịch phòng cho chuyến đi của bạn"}
+                </small>
+              </span>
+            </span>
+            <span className="text-link">
+              Chỉnh ngày &amp; số khách <Icon name="chevron" size={17} />
+            </span>
+          </summary>
+          <SearchForm
+            key={JSON.stringify(params)}
+            compact
+            defaults={{ ...params, city: p.city }}
+            propertyDestination={{ id, city: p.city }}
+          />
+        </details>
+      </div>
       <Link href={back} className="back-link">
         ← Quay lại kết quả tìm kiếm
       </Link>
@@ -165,22 +207,89 @@ export function PropertyDetail({
           Xem loại phòng <Icon name="arrow" size={16} />
         </a>
       </div>
-      <div className="detail-photo-placeholder">
-        <Icon name="home" size={55} />
-        <p>Chỗ nghỉ chưa có thư viện ảnh</p>
-        <span>Thông tin phòng và gói giá được lấy từ StayNest.</span>
+      <div className="property-intro-grid">
+        <div className="detail-illustration">
+          <StayImage src={p.primaryImageUrl} ai={p.primaryImageAi} name={p.name} />
+          {(!p.primaryImageUrl || p.primaryImageAi) && <p>Ảnh minh họa AI, không phải ảnh thực tế của cơ sở.</p>}
+        </div>
+        <aside className="property-at-a-glance">
+          <span className="eyebrow">MỘT CHUYẾN ĐI, ĐỦ THÔNG TIN</span>
+          <h2>{p.city}</h2>
+          <p>{p.address}</p>
+          <div className="property-fact">
+            <Icon name="bed" size={22} />
+            <div>
+              <strong>Lựa chọn loại phòng</strong>
+              <span>Xem sức chứa, giá và điều kiện của từng gói.</span>
+            </div>
+          </div>
+          <div className="property-fact">
+            <Icon name="calendar" size={22} />
+            <div>
+              <strong>
+                {trip
+                  ? `${trip.nights} đêm · ${trip.rooms} phòng`
+                  : "Linh hoạt ngày ở"}
+              </strong>
+              <span>
+                {trip
+                  ? `${trip.adults} người lớn · ${trip.children} trẻ em`
+                  : "Chọn ngày để kiểm tra lịch phòng."}
+              </span>
+            </div>
+          </div>
+          <DetailDialog
+            label="Xem thông tin vị trí"
+            title={`Vị trí ${p.name}`}
+            className="outline-button"
+          >
+            <div className="location-detail">
+              <Icon name="pin" size={36} />
+              <h3>{p.city}</h3>
+              <p>{p.address}</p>
+              {map ? (
+                <a
+                  className="blue-button"
+                  href={map}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Xem bản đồ trên Google Maps ↗
+                </a>
+              ) : (
+                <p>Chỗ nghỉ chưa bổ sung tọa độ bản đồ.</p>
+              )}
+            </div>
+          </DetailDialog>
+        </aside>
       </div>
       <nav className="property-section-nav" aria-label="Khám phá chỗ nghỉ">
-        <a href="#tong-quan">Tổng quan</a>
-        <a href="#vi-tri">Vị trí</a>
-        <a href="#loai-phong">Phòng & gói giá</a>
-        <a href="#luu-y-dat-phong">Thông tin cần biết</a>
+        {[
+          ["tong-quan", "Tổng quan"],
+          ["vi-tri", "Vị trí"],
+          ["loai-phong", "Phòng & gói giá"],
+          ["luu-y-dat-phong", "Thông tin cần biết"],
+        ].map(([section, label]) => (
+          <a
+            key={section}
+            href={"#" + section}
+            aria-current={activeSection === section ? "location" : undefined}
+            onClick={() => {
+              setActiveSection(section);
+              document.getElementById(section)?.focus({ preventScroll: true });
+            }}
+          >
+            {label}
+          </a>
+        ))}
       </nav>
-      <div className="detail-overview" id="tong-quan">
+      <div className="detail-overview" id="tong-quan" tabIndex={-1}>
         <section className="detail-description">
           <h2>Về chỗ nghỉ này</h2>
           <p>{p.description || "Chủ cơ sở chưa bổ sung mô tả."}</p>
-          <h3 id="vi-tri">Vị trí</h3>
+          <h3 id="vi-tri" tabIndex={-1}>
+            Vị trí
+          </h3>
           <p>
             {p.address}, {p.city}
           </p>
@@ -224,13 +333,24 @@ export function PropertyDetail({
           </small>
         </aside>
       </div>
-      <section id="loai-phong" className="detail-rooms">
+      <section id="loai-phong" tabIndex={-1} className="detail-rooms">
         <div className="section-heading">
           <div>
             <span className="eyebrow">CHỌN NƠI DỪNG CHÂN</span>
             <h2>Loại phòng &amp; gói giá</h2>
             <p>Giá tham khảo mỗi phòng/đêm. Chưa phải tổng giá chuyến đi.</p>
           </div>
+        </div>
+        <div className="room-comparison-guide">
+          <span>
+            <Icon name="bed" size={18} /> 1. Chọn loại phòng
+          </span>
+          <span>
+            <Icon name="check" size={18} /> 2. So sánh điều kiện gói
+          </span>
+          <span>
+            <Icon name="arrow" size={18} /> 3. Kiểm tra tổng tiền trước khi trả
+          </span>
         </div>
         {data.rooms.content.length === 0 && (
           <div className="result-notice">
@@ -268,13 +388,49 @@ export function PropertyDetail({
           </div>
         )}
       </section>
-      <section id="luu-y-dat-phong" className="detail-booking-info">
-        <div><span className="eyebrow">TRƯỚC KHI QUYẾT ĐỊNH</span><h2>Thông tin cần biết khi đặt phòng</h2><p>So sánh điều kiện của từng gói, không chỉ giá mỗi đêm.</p></div>
+      <section
+        id="luu-y-dat-phong"
+        tabIndex={-1}
+        className="detail-booking-info"
+      >
+        <div>
+          <span className="eyebrow">TRƯỚC KHI QUYẾT ĐỊNH</span>
+          <h2>Thông tin cần biết khi đặt phòng</h2>
+          <p>So sánh điều kiện của từng gói, không chỉ giá mỗi đêm.</p>
+        </div>
         <div className="faq-list">
-          <details><summary>Giá nào là tổng tiền tôi sẽ trả?</summary><p>Giá tại từng gói là giá tham khảo mỗi phòng/đêm. Giá có thể thay đổi theo từng ngày. Tổng tiền chính thức và giá từng đêm được chốt trong đơn trước khi thanh toán.</p></details>
-          <details><summary>Tôi có thể hủy miễn phí không?</summary><p>Mỗi gói có điều kiện riêng. Mở gói giá để xem mốc miễn phí và mức phạt. Gói không hoàn tiền không có cùng điều kiện với gói linh hoạt. Chính sách được chốt vào đơn khi tạo.</p></details>
-          <details><summary>Chọn gói có giữ phòng ngay không?</summary><p>Chưa. Hệ thống kiểm tra lại phòng khi tạo đơn. Đơn chờ thanh toán giữ phòng15phút; xem thời gian còn lại và trạng thái trong chi tiết đơn.</p></details>
-          <details><summary>Tôi muốn đổi ngày hoặc số khách?</summary><p>Dùng Thay đổi chuyến đi để tìm lại với ngày và số khách mới. Mỗi loại phòng phải đủ sức chứa và có đủ phòng cho tất cả các đêm bạn chọn.</p></details>
+          <details>
+            <summary>Giá nào là tổng tiền tôi sẽ trả?</summary>
+            <p>
+              Giá tại từng gói là giá tham khảo mỗi phòng/đêm. Giá có thể thay
+              đổi theo từng ngày. Tổng tiền chính thức và giá từng đêm được chốt
+              trong đơn trước khi thanh toán.
+            </p>
+          </details>
+          <details>
+            <summary>Tôi có thể hủy miễn phí không?</summary>
+            <p>
+              Mỗi gói có điều kiện riêng. Mở gói giá để xem mốc miễn phí và mức
+              phạt. Gói không hoàn tiền không có cùng điều kiện với gói linh
+              hoạt. Chính sách được chốt vào đơn khi tạo.
+            </p>
+          </details>
+          <details>
+            <summary>Chọn gói có giữ phòng ngay không?</summary>
+            <p>
+              Chưa. Hệ thống kiểm tra lại phòng khi tạo đơn. Đơn chờ thanh toán
+              giữ phòng15phút; xem thời gian còn lại và trạng thái trong chi
+              tiết đơn.
+            </p>
+          </details>
+          <details>
+            <summary>Tôi muốn đổi ngày hoặc số khách?</summary>
+            <p>
+              Dùng Thay đổi chuyến đi để tìm lại với ngày và số khách mới. Mỗi
+              loại phòng phải đủ sức chứa và có đủ phòng cho tất cả các đêm bạn
+              chọn.
+            </p>
+          </details>
         </div>
       </section>
       {selected && (
@@ -376,6 +532,7 @@ function RoomOptions({
   const canSelect = capacity && enough;
   return (
     <article className="room-option">
+      <div className="room-illustration"><StayImage src={room.primaryImageUrl} ai={room.primaryImageAi} name={room.name} room /></div>
       <div className="room-option-head">
         <div>
           <h3>{room.name}</h3>
@@ -384,6 +541,36 @@ function RoomOptions({
             <Icon name="people" size={17} /> Tối đa {room.maxAdults} người lớn +{" "}
             {room.maxChildren} trẻ em / phòng
           </span>
+          <DetailDialog label="Xem chi tiết loại phòng" title={room.name}>
+            <div className="room-detail-facts">
+              <div className="room-illustration">
+                <StayImage src={room.primaryImageUrl} ai={room.primaryImageAi} name={room.name} room />
+              </div>
+              <p>
+                {room.description || "Chủ cơ sở chưa bổ sung mô tả loại phòng."}
+              </p>
+              <dl>
+                <div>
+                  <dt>Sức chứa mỗi phòng</dt>
+                  <dd>
+                    {room.maxAdults} người lớn · {room.maxChildren} trẻ em
+                  </dd>
+                </div>
+                <div>
+                  <dt>Giá cơ bản mỗi đêm</dt>
+                  <dd>{money(room.basePrice)}</dd>
+                </div>
+              </dl>
+              <p>
+                Chọn ngày và gói giá để xem phòng phù hợp. Điều kiện hủy có thể
+                khác nhau giữa các gói của cùng loại phòng.
+              </p>
+              <p className="muted-note">
+                Giá từng đêm có thể thay đổi theo lịch phòng; tổng tiền được
+                kiểm tra khi tạo đơn.
+              </p>
+            </div>
+          </DetailDialog>
         </div>
         <div>
           <small>Giá phòng cơ bản / đêm</small>
@@ -400,7 +587,10 @@ function RoomOptions({
       {open && (
         <div className="rate-options">
           {loading && (
-            <p role="status">Đang kiểm tra gói giá và phòng trống…</p>
+            <LoadingCards
+              message="Đang kiểm tra gói giá và phòng trống…"
+              count={1}
+            />
           )}
           {error && (
             <div role="alert">
@@ -445,7 +635,36 @@ function RoomOptions({
                         ? `Có chính sách hoàn hủy: ${rate.cancellationPolicy.name}`
                         : "Gói không hoàn tiền"}
                     </p>
-                    <span className={`rate-policy-tag ${rate.isRefundable?'refundable':'nonrefundable'}`}>{rate.isRefundable?'Có điều kiện hoàn hủy':'Không hoàn tiền'}</span>
+                    <span
+                      className={`rate-policy-tag ${rate.isRefundable ? "refundable" : "nonrefundable"}`}
+                    >
+                      {rate.isRefundable
+                        ? "Có điều kiện hoàn hủy"
+                        : "Không hoàn tiền"}
+                    </span>
+                    <DetailDialog
+                      label={`Xem điều kiện gói ${rate.name}`}
+                      title={`Điều kiện gói ${rate.name}`}
+                    >
+                      <h3>
+                        {rate.isRefundable
+                          ? "Chính sách hoàn hủy"
+                          : "Gói không hoàn tiền"}
+                      </h3>
+                      <p>
+                        {rate.isRefundable
+                          ? `Miễn phí hủy trước giờ nhận phòng ${rate.cancellationPolicy.freeCancelBeforeHours} giờ. Sau mốc đó phạt ${rate.cancellationPolicy.penaltyPercent}%.`
+                          : "Không được hoàn tiền khi hủy sau xác nhận theo điều kiện gói này."}
+                      </p>
+                      <p>
+                        Chính sách cụ thể được chốt vào đơn khi tạo. Xem hạn
+                        miễn phí và số tiền trong đơn trước khi thanh toán.
+                      </p>
+                      <p className="muted-note">
+                        Nếu có yêu cầu hoàn tiền, trạng thái chờ xử lý chưa có
+                        nghĩa ngân hàng đã hoàn trả.
+                      </p>
+                    </DetailDialog>
                     {rate.isRefundable && (
                       <p>
                         Miễn phí trước giờ nhận phòng{" "}

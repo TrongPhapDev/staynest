@@ -62,9 +62,11 @@ function shiftDate(value: string, days: number) {
 export function SearchForm({
   compact = false,
   defaults = {},
+  propertyDestination,
 }: {
   compact?: boolean;
   defaults?: Defaults;
+  propertyDestination?: { id: string; city: string };
 }) {
   const router = useRouter();
   const [city, setCity] = useState(defaults.city ?? "");
@@ -134,8 +136,13 @@ export function SearchForm({
     if (nights > 30) return setError("Mỗi chuyến đi tối đa 30 đêm.");
     setError("");
     setGuestOpen(false);
+    const destination =
+      propertyDestination &&
+      normalize(city.trim()) === normalize(propertyDestination.city)
+        ? `/properties/${propertyDestination.id}`
+        : "/search";
     router.push(
-      `/search?${new URLSearchParams({ city: city.trim(), checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms), ...(propertyType ? { propertyType } : {}) })}`,
+      `${destination}?${new URLSearchParams({ city: city.trim(), checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms), ...(propertyType ? { propertyType } : {}) })}`,
     );
   }
   return (
@@ -172,7 +179,7 @@ export function SearchForm({
             id="search-category-description"
             aria-live="polite"
           >
-            <span className="stay-pill">Chỗ ở qua đêm</span>
+            <span className="stay-pill">Bộ lọc loại chỗ nghỉ</span>
             <span>
               {(
                 {
@@ -183,6 +190,9 @@ export function SearchForm({
                   RESORT: "Tìm khu nghỉ dưỡng cho những ngày muốn nghỉ ngơi.",
                 } as Record<string, string>
               )[propertyType] || "Tìm nơi bạn muốn thức dậy"}
+            </span>
+            <span>
+              Chọn điểm đến và ngày, rồi bấm TÌM CHỖ NGHỈ để xem kết quả.
             </span>
           </p>
         </>
@@ -428,7 +438,8 @@ export function SearchForm({
         </p>
       )}
       <button className="search-submit" type="submit">
-        <Icon name="search" size={20} /> TÌM CHỖ NGHỈ
+        <Icon name="search" size={20} />{" "}
+        {propertyDestination ? "CẬP NHẬT CHUYẾN ĐI" : "TÌM CHỖ NGHỈ"}
       </button>
     </form>
   );

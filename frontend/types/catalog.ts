@@ -1,4 +1,6 @@
 export type PropertyDetailProperty = {
+  primaryImageUrl?: string | null;
+  primaryImageAi?: boolean;
   id: number;
   name: string;
   city: string;
@@ -11,6 +13,8 @@ export type PropertyDetailProperty = {
 };
 
 export type PropertyDetailRoom = {
+  primaryImageUrl?: string | null;
+  primaryImageAi?: boolean;
   id: number;
   propertyId: number;
   name: string;
@@ -39,6 +43,7 @@ export type SearchResultsProperty = {
   id: number;
   name: string;
   primaryImageUrl: string | null;
+  primaryImageAi?: boolean;
   starRating: number | null;
   reviewRating: number | null;
   reviewCount: number | null;
@@ -66,6 +71,7 @@ export type HomeStaysStay = {
   name: string;
   starRating: number | null;
   primaryImageUrl: string | null;
+  primaryImageAi?: boolean;
   totalPrice: number;
   nights: number;
   quantity: number;
