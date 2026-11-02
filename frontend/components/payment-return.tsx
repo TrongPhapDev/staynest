@@ -21,12 +21,16 @@ export function PaymentReturnStatus({ bookingId }: { bookingId: string }) {
   } | null>(null);
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
-    [revision, setRevision] = useState(0);
+    [revision, setRevision] = useState(0),
+    [polling, setPolling] = useState(true),
+    [checkedAt, setCheckedAt] = useState<Date | null>(null);
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     let polls = 0;
     setLoading(true);
+    setPolling(true);
+    setCheckedAt(null);
     setError("");
     setResult(null);
     async function check() {
@@ -38,15 +42,22 @@ export function PaymentReturnStatus({ bookingId }: { bookingId: string }) {
         if (!active) return;
         setResult({ booking, history });
         setError("");
-        if (booking.status === "PENDING" && ++polls < 6)
+        setCheckedAt(new Date());
+        if (booking.status === "PENDING" && ++polls < 18) {
           timer = setTimeout(check, 7000);
+        } else {
+          setPolling(false);
+        }
       } catch (cause) {
-        if (active)
+        if (active) {
+          if (++polls < 18) timer = setTimeout(check, 7000);
+          else setPolling(false);
           setError(
             cause instanceof Error
               ? cause.message
               : "Chưa kiểm tra được trạng thái.",
           );
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -93,6 +104,13 @@ export function PaymentReturnStatus({ bookingId }: { bookingId: string }) {
           đường dẫn cổng thanh toán không tự xác nhận giao dịch.
         </p>
         {error && <ErrorBox message={error} />}
+        {booking?.status === "PENDING" && (
+          <div className="return-polling-note" role="status">
+            <p>{polling ? "Tự động kiểm tra trạng thái mỗi 7 giây, tối đa khoảng 2 phút." : "Đã tạm dừng kiểm tra tự động. Máy chủ chưa nhận được xác nhận; bấm Kiểm tra lại để tiếp tục."}</p>
+            {checkedAt && <small>Lần kiểm tra gần nhất: {checkedAt.toLocaleTimeString("vi-VN")}</small>}
+            {!polling && <p>Nếu cổng báo thành công nhưng đơn vẫn chờ, giữ thông tin giao dịch để đối chiếu. Không thanh toán thêm lần nữa.</p>}
+          </div>
+        )}
         {booking && (
           <div className="return-booking-summary">
             <Status value={booking.status} />
