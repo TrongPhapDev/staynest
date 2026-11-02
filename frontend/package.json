@@ -1,0 +1,35 @@
+{
+  "name": "staynest-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "next build",
+    "start": "next start --hostname 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "test:browser": "node tests/browser-smoke.cts",
+    "test:detail": "node tests/property-detail.cts",
+    "test:workflows": "node tests/workflows.cts",
+    "test:live": "node tests/live-e2e.cts",
+    "test:ux": "node tests/ux-refinement.cts",
+    "test:journey": "node tests/booking-journey.cts",
+    "test:home": "node tests/home-interactions.cts",
+    "test:footer": "node tests/footer.cts",
+    "typecheck:tests": "tsc -p tsconfig.tests.json"
+  },
+  "dependencies": {
+    "next": "16.4.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "playwright": "1.62.1",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  }
+}

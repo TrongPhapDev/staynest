@@ -1,5 +1,7 @@
 package vn.staynest.feature.partner;
 
+import vn.staynest.feature.partner.web.PartnerController;
+
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,16 +30,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(PartnerController.class)
-@Import({SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class})
+@Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
 class PartnerControllerHttpTest {
     static final String URL = "/api/v1/partners";
     static final String VALID_JSON = """
             {"userId":2,"companyName":"StayNest"}
             """;
-    @Autowired MockMvc mockMvc;
-    @MockitoBean PartnerService partnerService;
-    @MockitoBean JwtDecoder jwtDecoder;
-    @MockitoBean AuthenticationManager authenticationManager;
+    @Autowired
+    MockMvc mockMvc;
+    @MockitoBean
+    PartnerService partnerService;
+    @MockitoBean
+    JwtDecoder jwtDecoder;
+    @MockitoBean
+    AuthenticationManager authenticationManager;
 
     Jwt jwt(String token, String role) {
         return Jwt.withTokenValue(token).header("alg", "HS256")
@@ -108,29 +114,29 @@ class PartnerControllerHttpTest {
     @Test
     void create_missingUserId_returns400() throws Exception {
         invalidRequest("""
-{"companyName":"StayNest"}
-""");
+                {"companyName":"StayNest"}
+                """);
     }
 
     @Test
     void create_zeroUserId_returns400() throws Exception {
         invalidRequest("""
-{"userId":0,"companyName":"StayNest"}
-""");
+                {"userId":0,"companyName":"StayNest"}
+                """);
     }
 
     @Test
     void create_negativeUserId_returns400() throws Exception {
         invalidRequest("""
-{"userId":-1,"companyName":"StayNest"}
-""");
+                {"userId":-1,"companyName":"StayNest"}
+                """);
     }
 
     @Test
     void create_blankCompanyName_returns400() throws Exception {
         invalidRequest("""
-{"userId":2,"companyName":"  "}
-""");
+                {"userId":2,"companyName":"  "}
+                """);
     }
 
     @Test
@@ -146,8 +152,8 @@ class PartnerControllerHttpTest {
     @Test
     void create_wrongIdType_returns400() throws Exception {
         invalidRequest("""
-{"userId":"abc","companyName":"StayNest"}
-""");
+                {"userId":"abc","companyName":"StayNest"}
+                """);
     }
 
     @Test

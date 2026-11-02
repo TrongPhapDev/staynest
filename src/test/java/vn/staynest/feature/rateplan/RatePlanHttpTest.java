@@ -1,5 +1,7 @@
 package vn.staynest.feature.rateplan;
 
+import vn.staynest.feature.rateplan.web.RatePlanController;
+
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;

@@ -1,5 +1,8 @@
 package vn.staynest.feature.availability;
 
+import vn.staynest.feature.availability.web.AvailabilityCatalogController;
+import vn.staynest.feature.availability.web.AvailabilityController;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;

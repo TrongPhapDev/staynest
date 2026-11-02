@@ -1,5 +1,7 @@
 package vn.staynest.feature.availability;
 
+import vn.staynest.feature.availability.web.AvailabilityController;
+
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;

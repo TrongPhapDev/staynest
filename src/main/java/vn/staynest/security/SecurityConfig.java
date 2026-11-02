@@ -14,6 +14,7 @@ import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AuthorizeHttpRequestsConfigurer;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -30,10 +31,10 @@ import tools.jackson.databind.json.JsonMapper;
 import vn.staynest.dto.ApiResponse;
 
 @Configuration
-@EnableWebSecurity                                                         
-@EnableMethodSecurity                                                               
+@EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
-    private final JwtDecoder jwtDecoder;                       
+    private final JwtDecoder jwtDecoder;
     private final JsonMapper jsonMapper;
 
     public SecurityConfig(JwtDecoder jwtDecoder, JsonMapper jsonMapper) {
@@ -49,39 +50,24 @@ public class SecurityConfig {
         jsonMapper.writeValue(response.getOutputStream(), ApiResponse.error(status.value(), message));
     }
 
-                                                          
-                                                                
-                                
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
-                                                                 
-                                                                       
-                                                               
+
     }
 
-                                 
-                                                                     
-                        
-                                                             
-                                
     @Bean
     public AuthenticationManager authenticationManager(
             AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
     }
 
-                                                                            
     @Bean
     public JwtAuthenticationConverter jwtAuthenticationConverter() {
         var grantedAuthoritiesConverter = new JwtGrantedAuthoritiesConverter();
 
-                                                       
-                                                                                    
         grantedAuthoritiesConverter.setAuthoritiesClaimName("role");
 
-                                                                 
-                                                                               
         grantedAuthoritiesConverter.setAuthorityPrefix("ROLE_");
 
         var converter = new JwtAuthenticationConverter();
@@ -89,8 +75,6 @@ public class SecurityConfig {
         return converter;
     }
 
-                                                         
-                                                                                    
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
@@ -105,87 +89,11 @@ public class SecurityConfig {
                 .exceptionHandling(errors -> errors
                         .authenticationEntryPoint(unauthorized)
                         .accessDeniedHandler(forbidden))
-                                                                        
-                                                                                   
+
                 .csrf(csrf -> csrf.disable())
 
-                                      
-                .authorizeHttpRequests(auth -> auth
+                .authorizeHttpRequests(this::authorizeRequests)
 
-                                                                  
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/v1/auth/register",
-                                "/api/v1/auth/login",
-                                "/api/v1/auth/refresh",
-                                "/api/v1/auth/logout")
-                        .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
-                        .hasAnyRole("GUEST", "PARTNER", "ADMIN")
-                                                                  
-                                                                                    
-                                               
-                        .requestMatchers("/api/v1/admin/**")
-                        .hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/v1/properties/*")
-                        .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/properties/*")
-                        .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/properties/*/submit", "/api/v1/properties/*/deactivate")
-                        .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/v1/properties")
-                        .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/properties/mine", "/api/v1/properties/mine/**")
-                        .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/properties/**").permitAll()
-                                                                       
-                                                                               
-                                                                                  
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/v1/room-types/mine", "/api/v1/rate-plans/mine", "/api/v1/availability/mine")
-                        .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/v1/room-types", "/api/v1/rate-plans", "/api/v1/availability")
-                        .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/v1/room-types/*", "/api/v1/rate-plans/*")
-                        .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/room-types/*", "/api/v1/rate-plans/*")
-                        .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/v1/availability/bulk")
-                        .hasAnyRole("PARTNER", "ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/room-types/**",
-                                "/api/v1/rate-plans/**", "/api/v1/availability")
-                        .permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/reviews/property/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/cancellation-policies/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/cancellation-policies").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/v1/cancellation-policies/*").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/cancellation-policies/*").hasRole("ADMIN")
-
-                                                             
-                        .requestMatchers(
-                                "/swagger-ui/**",
-                                "/swagger-ui.html",
-                                "/v3/api-docs/**")
-                        .permitAll()
-
-                                                      
-                        .requestMatchers("/upload/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/partners").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/partners/*").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PATCH, "/api/v1/partners/*").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.GET, "/api/v1/partners").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/v1/partners/*").hasRole("ADMIN")
-                                                                      
-                                                                                         
-                                                          
-                        .anyRequest().authenticated())
-
-                                                      
-                                     
-                                                                
-                                                            
-                                                                         
-                                                   
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .authenticationEntryPoint(unauthorized)
                         .accessDeniedHandler(forbidden)
@@ -193,13 +101,79 @@ public class SecurityConfig {
                                 .decoder(jwtDecoder)
                                 .jwtAuthenticationConverter(jwtAuthenticationConverter())))
 
-                                                                    
-                                                                                 
-                                                                                
-
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         return http.build();
+    }
+
+    private void authorizeRequests(
+            AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry auth) {
+        auth
+            .requestMatchers(HttpMethod.GET, "/api/v1/payments/callback/vnpay").permitAll()
+
+            .requestMatchers(HttpMethod.POST,
+                    ApiPaths.PUBLIC_AUTH)
+            .permitAll()
+            .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
+            .hasAnyRole("GUEST", "PARTNER", "ADMIN")
+
+            .requestMatchers("/api/v1/admin/**")
+            .hasRole("ADMIN")
+            .requestMatchers(HttpMethod.PATCH, "/api/v1/properties/*")
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.DELETE, "/api/v1/properties/*")
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.POST, "/api/v1/properties/*/submit", "/api/v1/properties/*/deactivate")
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.POST, "/api/v1/properties")
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.GET, ApiPaths.PROPERTY_OWNER_READ)
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.GET, "/api/v1/properties/**").permitAll()
+
+            .requestMatchers(HttpMethod.GET,
+                    "/api/v1/room-types/mine", "/api/v1/rate-plans/mine", "/api/v1/availability/mine")
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.POST,
+                    "/api/v1/room-types", "/api/v1/rate-plans", "/api/v1/availability")
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.PATCH, "/api/v1/room-types/*", "/api/v1/rate-plans/*")
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.DELETE, "/api/v1/room-types/*", "/api/v1/rate-plans/*")
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.PUT, "/api/v1/availability/bulk")
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.GET, "/api/v1/room-types/**",
+                    "/api/v1/rate-plans/**", "/api/v1/availability")
+            .permitAll()
+            .requestMatchers(HttpMethod.GET, "/api/v1/reviews/property/**").permitAll()
+            .requestMatchers(HttpMethod.GET, "/api/v1/cancellation-policies/**").permitAll()
+            .requestMatchers(HttpMethod.POST, "/api/v1/cancellation-policies").hasRole("ADMIN")
+            .requestMatchers(HttpMethod.PATCH, "/api/v1/cancellation-policies/*").hasRole("ADMIN")
+            .requestMatchers(HttpMethod.DELETE, "/api/v1/cancellation-policies/*").hasRole("ADMIN")
+            .requestMatchers(HttpMethod.GET, "/api/v1/bookings").hasRole("ADMIN")
+            .requestMatchers(HttpMethod.GET, "/api/v1/bookings/property/*")
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.POST, "/api/v1/bookings/*/check-in",
+                    "/api/v1/bookings/*/complete", "/api/v1/bookings/*/no-show")
+            .hasAnyRole("PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.GET, "/api/v1/bookings/**", "/api/v1/payments/booking/*")
+            .hasAnyRole("GUEST", "PARTNER", "ADMIN")
+            .requestMatchers(HttpMethod.POST, "/api/v1/bookings", "/api/v1/bookings/*/cancel", "/api/v1/payments")
+            .hasAnyRole("GUEST", "PARTNER", "ADMIN")
+
+            .requestMatchers(
+                    ApiPaths.API_DOCUMENTATION)
+            .permitAll()
+
+            .requestMatchers("/upload/**").permitAll()
+            .requestMatchers(HttpMethod.POST, "/api/v1/partners").hasRole("ADMIN")
+            .requestMatchers(HttpMethod.GET, "/api/v1/partners/*").hasRole("ADMIN")
+            .requestMatchers(HttpMethod.PATCH, "/api/v1/partners/*").hasRole("ADMIN")
+            .requestMatchers(HttpMethod.GET, "/api/v1/partners").hasRole("ADMIN")
+            .requestMatchers(HttpMethod.DELETE, "/api/v1/partners/*").hasRole("ADMIN")
+
+            .anyRequest().authenticated();
     }
 
 }

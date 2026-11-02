@@ -1,5 +1,7 @@
 package vn.staynest.feature.property;
 
+import vn.staynest.feature.property.web.PropertyController;
+
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

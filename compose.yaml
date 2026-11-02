@@ -1,0 +1,50 @@
+name: staynest-local
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: staynest
+      MYSQL_USER: staynest
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u$$MYSQL_USER -D$$MYSQL_DATABASE -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+  backend:
+    build: .
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/staynest
+      SPRING_DATASOURCE_USERNAME: staynest
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      SPRING_JPA_SHOW_SQL: "false"
+      APP_PAYMENT_VNPAY_ENABLED: ${VNPAY_ENABLED:-false}
+      APP_PAYMENT_VNPAY_TERMINAL: ${VNPAY_TERMINAL:-}
+      APP_PAYMENT_VNPAY_SECRET: ${VNPAY_SECRET:-}
+      APP_PAYMENT_VNPAY_RETURN_URL: http://localhost:3001/payment/return
+    ports:
+      - "127.0.0.1:8081:8080"
+    volumes:
+      - uploads:/app/uploads
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+  frontend:
+    build: ./frontend
+    environment:
+      STAYNEST_API_URL: http://backend:8080
+      APP_ORIGIN: http://localhost:3001
+    ports:
+      - "127.0.0.1:3001:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+volumes:
+  mysql-data:
+  uploads:
