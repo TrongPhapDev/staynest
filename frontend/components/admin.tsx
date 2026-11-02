@@ -4,6 +4,7 @@ import { useState } from "react";
 import { api } from "../lib/api-client";
 import { type Page, money, time, statusNames } from "../lib/booking-types";
 import { dateInVietnam } from "./search-form";
+import { PartnerSelect } from "./partner-selection";
 import { useApiData, Status, ErrorBox, Pager, Empty } from "./app-ui";
 import {
   ResourceForm,
@@ -11,7 +12,6 @@ import {
   type Field,
   type Row,
 } from "./resource-form";
-
 
 export function AdminOverview() {
   const [from, setFrom] = useState(dateInVietnam(-30)),
@@ -300,6 +300,7 @@ export function AdminResources({ kind }: { kind: "partners" | "policies" }) {
 
 type Moderated = { property: Row; moderationNote: string | null };
 export function Moderation() {
+  const [partnerId, setPartnerId] = useState("");
   const [status, setStatus] = useState("PENDING"),
     [page, setPage] = useState(0),
     [reject, setReject] = useState<number | null>(null),
@@ -307,6 +308,7 @@ export function Moderation() {
     [error, setError] = useState("");
   const query = new URLSearchParams({ page: String(page), size: "10" });
   if (status) query.set("status", status);
+  if (partnerId) query.set("partnerId", partnerId);
   const {
     data,
     error: loadError,
@@ -339,6 +341,13 @@ export function Moderation() {
         <p>Chỉ cơ sở đủ điều kiện mới được hiển thị cho khách.</p>
       </div>
       <div className="table-toolbar">
+        <PartnerSelect
+          value={partnerId}
+          onChange={(value) => {
+            setPartnerId(value);
+            setPage(0);
+          }}
+        />
         <label>
           Trạng thái
           <select
