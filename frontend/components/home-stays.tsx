@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { dateInVietnam } from "./search-form";
 import { displayDate } from "./trip-ui";
+import { LoadingCards } from "./loading-cards";
+import { StayImage } from "./stay-image";
 import { Icon } from "./icon";
 const destinations = ["Đà Lạt", "Đà Nẵng", "Hà Nội", "Hồ Chí Minh", "Vũng Tàu"];
 
@@ -126,6 +128,7 @@ export function HomeStays({
         aria-labelledby={`home-city-${destinations.indexOf(city)}`}
         aria-busy={loading}
       >
+        <h3 className="city-result-heading">Chỗ nghỉ tại {city}</h3>
         {dates && (
           <div className="home-stay-dates">
             <Icon name="calendar" size={16} />
@@ -139,9 +142,10 @@ export function HomeStays({
           </div>
         )}
         {loading ? (
-          <div className="home-stay-loading" role="status">
-            Đang kiểm tra chỗ nghỉ tại {city}…
-          </div>
+          <LoadingCards
+            message={`Đang kiểm tra chỗ nghỉ tại ${city}…`}
+            count={4}
+          />
         ) : error ? (
           <div className="result-notice" role="alert">
             <h3>Chưa tải được chỗ nghỉ</h3>
@@ -167,14 +171,7 @@ export function HomeStays({
                   href={`/properties/${stay.id}?${trip}&roomTypeId=${stay.roomTypeId}&ratePlanId=${stay.ratePlanId}`}
                   aria-label={`Xem ${stay.name}`}
                 >
-                  {stay.primaryImageUrl ? (
-                    <img src={stay.primaryImageUrl} alt={stay.name} />
-                  ) : (
-                    <>
-                      <Icon name="home" size={40} />
-                      <span>Chỗ nghỉ chưa có ảnh</span>
-                    </>
-                  )}
+                  <StayImage src={stay.primaryImageUrl} name={stay.name} ai={stay.primaryImageAi} />
                 </Link>
                 <div>
                   <span className="property-city">

@@ -23,7 +23,7 @@ fs.mkdirSync(out, { recursive: true });
       const url = new URL(r.request().url()),
         city = url.searchParams.get("city");
       if (city === "Đà Nẵng")
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        await new Promise((resolve) => setTimeout(resolve, 1800));
       if (city === "Hồ Chí Minh" && fail)
         return r.fulfill({
           status: 503,
@@ -36,7 +36,7 @@ fs.mkdirSync(out, { recursive: true });
               {
                 id: 77,
                 name: `Fixture ${city}`,
-                primaryImageUrl: null,
+                primaryImageUrl: city === "Hà Nội" ? "/images/dalat.jpg" : city === "Đà Nẵng" ? "/broken-test-image.jpg" : null,
                 starRating: 3,
                 totalPrice: 1234000,
                 nights: 2,
@@ -63,6 +63,19 @@ fs.mkdirSync(out, { recursive: true });
     await page
       .getByRole("heading", { name: "Fixture Đà Lạt", exact: true })
       .waitFor();
+    const illustration = page.locator(".home-stay-photo img");
+    await illustration.scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => {const img=document.querySelector(".home-stay-photo img") as HTMLImageElement;return img?.complete && img.naturalWidth > 0});
+    assert.equal(await illustration.getAttribute("src"), "/images/ai/courtyard.webp");
+    assert.equal(await page.locator(".home-stay-photo .ai-image-label").count(),1);
+    await page.getByRole("tab",{name:"Đà Nẵng",exact:true}).click();
+    await page.getByRole("heading",{name:"Fixture Đà Nẵng",exact:true}).waitFor();
+    await page.waitForFunction(() => document.querySelector(".home-stay-photo img")?.getAttribute("src") === "/images/ai/courtyard.webp");
+    await page.getByRole("tab",{name:"Hà Nội",exact:true}).click();
+    await page.getByRole("heading",{name:"Fixture Hà Nội",exact:true}).waitFor();
+    assert.equal(await illustration.getAttribute("src"),"/images/dalat.jpg");
+    assert.equal(await page.locator(".home-stay-photo .ai-image-label").count(),0);
+    checks.push("AI fallback loads for missing/broken images; supplied image keeps priority and no AI label");
     for (const city of ["Đà Nẵng", "Hà Nội"])
       await page.getByRole("tab", { name: city, exact: true }).click();
     await page
@@ -89,6 +102,25 @@ fs.mkdirSync(out, { recursive: true });
     await page
       .getByRole("heading", { name: "Chưa có phòng cho kỳ nghỉ này" })
       .waitFor();
+    await page.getByRole("tab", { name: "Đà Nẵng", exact: true }).click();
+    await page.locator(".loading-stay-card").first().waitFor();
+    await page.locator(".home-stays").screenshot({path:path.join(out,"city-loading.png")});
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.equal(
+      await page
+        .locator(".loading-block")
+        .first()
+        .evaluate((el) => getComputedStyle(el).animationName),
+      "none",
+    );
+    await page
+      .getByRole("heading", { name: "Fixture Đà Nẵng", exact: true })
+      .waitFor();
+    assert.equal(await page.locator(".loading-stay-card").count(), 0);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    checks.push(
+      "City loading skeleton appears during delay, disappears on data, respects reduced motion",
+    );
     checks.push(
       "All five city tabs have real loading/data/error/retry/empty behavior; old city responses cannot overwrite new tab",
     );
