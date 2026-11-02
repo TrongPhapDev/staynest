@@ -1,14 +1,16 @@
 "use client";
 import { searchProperties } from "../lib/api/catalog";
-import type { SearchResultsProperty as Property, SearchResultsPage as Page } from "../types/catalog";
+import type {
+  SearchResultsProperty as Property,
+  SearchResultsPage as Page,
+} from "../types/catalog";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { StayImage } from "./stay-image";
 import { Icon } from "./icon";
 import { displayDate } from "./trip-ui";
-
-
 
 const money = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -25,6 +27,7 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
   const [reload, setReload] = useState(0);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [budgetError, setBudgetError] = useState("");
   const filterLabels: Record<string, string> = {
     propertyType:
       (
@@ -35,12 +38,16 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
           RESORT: "Khu nghỉ dưỡng",
         } as Record<string, string>
       )[params.propertyType] || params.propertyType,
-    maxTotalPrice: `Ngân sách: ${money(Number(params.maxTotalPrice))}`,
+    minTotalPrice: `Từ ${money(Number(params.minTotalPrice))}`,
+    maxTotalPrice: `Đến ${money(Number(params.maxTotalPrice))}`,
     starRating: `${params.starRating} sao`,
   };
-  const activeFilters = ["propertyType", "maxTotalPrice", "starRating"].filter(
-    (key) => params[key],
-  );
+  const activeFilters = [
+    "propertyType",
+    "minTotalPrice",
+    "maxTotalPrice",
+    "starRating",
+  ].filter((key) => params[key]);
   const query = new URLSearchParams({
     ...params,
     size: "10",
@@ -79,9 +86,41 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
   }
   function clearFilters() {
     const next = new URLSearchParams(params);
-    ["propertyType", "maxTotalPrice", "starRating", "page"].forEach((key) =>
-      next.delete(key),
-    );
+    [
+      "propertyType",
+      "minTotalPrice",
+      "maxTotalPrice",
+      "starRating",
+      "page",
+    ].forEach((key) => next.delete(key));
+    router.push(`/search?${next}`);
+  }
+  function applyBudget(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const lower = String(form.get("minTotalPrice") || "").trim();
+    const upper = String(form.get("maxTotalPrice") || "").trim();
+    if (
+      [lower, upper].some(
+        (value) => value !== "" && !/^\d{1,18}$/.test(value),
+      ) ||
+      (lower !== "" && upper !== "" && BigInt(lower) > BigInt(upper))
+    ) {
+      setBudgetError(
+        "Nhập giá nguyên đồng không âm; giá tối thiểu không được lớn hơn giá tối đa.",
+      );
+      return;
+    }
+    setBudgetError("");
+    const next = new URLSearchParams(params);
+    for (const [key, value] of [
+      ["minTotalPrice", lower],
+      ["maxTotalPrice", upper],
+    ]) {
+      if (value !== "") next.set(key, value);
+      else next.delete(key);
+    }
+    next.delete("page");
     router.push(`/search?${next}`);
   }
   return (
@@ -119,6 +158,42 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
             <option value="RESORT">Khu nghỉ dưỡng</option>
           </select>
         </label>
+        <details className="budget-range">
+          <summary>Nhập khoảng giá của bạn</summary>
+          <form
+            key={`${params.minTotalPrice}-${params.maxTotalPrice}`}
+            onSubmit={applyBudget}
+          >
+            <label>
+              Giá tối thiểu (VND)
+              <input
+                name="minTotalPrice"
+                inputMode="numeric"
+                maxLength={18}
+                defaultValue={params.minTotalPrice || ""}
+                placeholder="Không giới hạn"
+              />
+            </label>
+            <label>
+              Giá tối đa (VND)
+              <input
+                name="maxTotalPrice"
+                inputMode="numeric"
+                maxLength={18}
+                defaultValue={params.maxTotalPrice || ""}
+                placeholder="Không giới hạn"
+              />
+            </label>
+            {budgetError && (
+              <p role="alert" className="form-error">
+                {budgetError}
+              </p>
+            )}
+            <button className="outline-button" type="submit">
+              Áp dụng khoảng giá
+            </button>
+          </form>
+        </details>
         <label>
           Tổng ngân sách chuyến đi
           <select
@@ -126,6 +201,14 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
             onChange={(e) => filter("maxTotalPrice", e.target.value)}
           >
             <option value="">Không giới hạn</option>
+            {params.maxTotalPrice &&
+              !["1000000", "3000000", "5000000"].includes(
+                params.maxTotalPrice,
+              ) && (
+                <option value={params.maxTotalPrice}>
+                  Đến {money(Number(params.maxTotalPrice))}
+                </option>
+              )}
             <option value="1000000">Dưới 1 triệu đồng</option>
             <option value="3000000">Dưới 3 triệu đồng</option>
             <option value="5000000">Dưới 5 triệu đồng</option>
@@ -178,7 +261,9 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
           <span>
             <Icon name="people" size={16} />
             {params.adults || 2} người lớn
-            {Number(params.children) > 0 ? ` · ${params.children} trẻ em` : ""}{" "}
+            {Number(params.children) > 0
+              ? ` · ${params.children} trẻ em`
+              : ""}{" "}
             · {params.rooms || 1} phòng
           </span>
         </div>
@@ -247,14 +332,7 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
           data?.content.map((item) => (
             <article className="property-card" key={item.id}>
               <div className="property-image">
-                {item.primaryImageUrl ? (
-                  <img src={item.primaryImageUrl} alt={item.name} />
-                ) : (
-                  <>
-                    <Icon name="bed" size={48} />
-                    <span>Chỗ nghỉ chưa có ảnh</span>
-                  </>
-                )}
+                <StayImage src={item.primaryImageUrl} name={item.name} ai={item.primaryImageAi} />
               </div>
               <div className="property-information">
                 <h2>
