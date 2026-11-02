@@ -1,5 +1,7 @@
 package vn.staynest.feature.roomtype;
 
+import vn.staynest.feature.roomtype.web.RoomTypeController;
+
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;

@@ -36,7 +36,9 @@ Trọng tâm kỹ thuật là thiết kế REST API, xác thực và phân quy�
 
 ### Trạng thái phát triển
 
-Dự án đang được triển khai. Mã nguồn hiện tập trung vào nền tảng **User, Auth và Security**; các phân hệ đặt phòng và thanh toán nằm trong roadmap.
+Frontend local đã có trong [`frontend/`](frontend/README.md), dùng **Next.js, React và TypeScript**: các luồng Guest, Partner và Admin nối với API hiện có. Xem [hướng dẫn chạy và phạm vi nghiệm thu](frontend/HANDOFF.md). Các phần phụ thuộc gateway, File/Review/Promotion và User management API vẫn đang phát triển; không coi đó là chức năng đã nghiệm thu production.
+
+Dự án đang được triển khai. Đối chiếu chức năng với mã nguồn của phiên bản đang xem; có giao diện hoặc endpoint chưa đồng nghĩa đã tích hợp gateway và nghiệm thu production.
 
 | Phần | Trạng thái hiện tại |
 |---|---|
@@ -237,3 +239,7 @@ Bản mô tả hệ thống và schema mục tiêu có trong [tài liệu thiế
 ## Góp ý
 
 Đề xuất cải tiến hoặc báo lỗi qua [GitHub Issues](https://github.com/TrongPhapDev/staynest/issues). Khi báo lỗi, kèm bước tái hiện, kết quả mong đợi và log liên quan đã loại bỏ thông tin nhạy cảm.
+
+## Chạy local và CI
+
+Xem [RUNNING.md](RUNNING.md) để chạy Docker Compose với MySQL riêng, build chung backend/frontend và kiểm tra unit/MVC. Cấu trúc package nghiệp vụ được giữ nguyên.

@@ -4,6 +4,7 @@ package vn.staynest.feature.auth;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.persistence.EntityManager;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -42,17 +43,19 @@ public class AuthServiceImpl implements AuthService {
 
     private final JwtEncoder jwtEncoder;
     private final JwtConfig jwtConfig;
+    private final EntityManager em;
     private final SecureRandom secureRandom = new SecureRandom();
 
     public AuthServiceImpl(UserRepository userRepository, RefreshTokenRepository refreshTokenRepository,
             PasswordEncoder passwordEncoder, AuthenticationManager authenticationManager, JwtEncoder jwtEncoder,
-            JwtConfig jwtConfig) {
+            JwtConfig jwtConfig, EntityManager em) {
         this.userRepository = userRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtEncoder = jwtEncoder;
         this.jwtConfig = jwtConfig;
+        this.em = em;
     }
 
                
@@ -77,15 +80,23 @@ public class AuthServiceImpl implements AuthService {
 
             
     @Override
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW,
+            isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED, timeout = 15)
     public LoginResponse login(LoginRequest request, HttpServletResponse response) {
                                                                                       
                  
         authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.email(), request.password()));
 
-        var user = userRepository.findByEmail(request.email())
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+                                                                                 
+                                                                           
+        var user = userRepository.findAuthLockedByEmail(request.email())
+                .orElseThrow(() -> new org.springframework.security.authentication.BadCredentialsException(
+                        "Thông tin đăng nhập không hợp lệ"));
+        em.refresh(user, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (user.getStatus() != User.UserStatus.ACTIVE) {
+            throw new org.springframework.security.authentication.LockedException("Tài khoản không hợp lệ");
+        }
 
         String accessToken = generateAccessToken(user);
         String refreshTokenValue = generateRefreshToken(user);
@@ -98,27 +109,34 @@ public class AuthServiceImpl implements AuthService {
 
               
     @Override
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW,
+            isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED, timeout = 15)
     public LoginResponse refresh(HttpServletRequest request, HttpServletResponse response) {
         String refreshTokenValue = extractRefreshTokenFromCookie(request);
         if (refreshTokenValue == null || refreshTokenValue.isBlank()) {
             throw new InvalidRefreshTokenException("Không tìm thấy refresh token");
         }
 
-        var storedToken = refreshTokenRepository.findByTokenHash(sha256(refreshTokenValue))
+        String tokenHash = sha256(refreshTokenValue);
+        var probe = refreshTokenRepository.findByTokenHash(tokenHash)
                 .orElseThrow(() -> new InvalidRefreshTokenException("Refresh token không hợp lệ"));
 
-        if (storedToken.getRevoked()) {
-            throw new InvalidRefreshTokenException("Refresh token đã bị thu hồi");
-        }
-
-                                                              
-        if (!storedToken.getExpiresAt().isAfter(LocalDateTime.now())) {
-            throw new InvalidRefreshTokenException("Refresh token đã hết hạn");
-        }
-
-        var user = userRepository.findById(storedToken.getUserId())
+        validateRefreshToken(probe);
+                                                                              
+                                                                                 
+        var user = userRepository.findById(probe.getUserId())
                 .orElseThrow(() -> new InvalidRefreshTokenException("Phiên đăng nhập không còn hợp lệ"));
+        em.refresh(user, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (user.getStatus() != User.UserStatus.ACTIVE) {
+            throw new InvalidRefreshTokenException("Phiên đăng nhập không còn hợp lệ");
+        }
+        var storedToken = refreshTokenRepository.findLockedByTokenHash(tokenHash)
+                .orElseThrow(() -> new InvalidRefreshTokenException("Refresh token không hợp lệ"));
+        em.refresh(storedToken, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (!user.getId().equals(storedToken.getUserId())) {
+            throw new InvalidRefreshTokenException("Phiên đăng nhập không còn hợp lệ");
+        }
+        validateRefreshToken(storedToken);
 
         storedToken.setRevoked(true);
         refreshTokenRepository.save(storedToken);
@@ -129,6 +147,18 @@ public class AuthServiceImpl implements AuthService {
         setRefreshTokenCookie(response, newRefreshToken);
 
         return buildLoginResponse(user, newAccessToken);
+    }
+
+    private void validateRefreshToken(RefreshToken storedToken) {
+        if (storedToken.getRevoked()) {
+            throw new InvalidRefreshTokenException("Refresh token đã bị thu hồi");
+        }
+
+                                                              
+        if (!storedToken.getExpiresAt().isAfter(LocalDateTime.now())) {
+            throw new InvalidRefreshTokenException("Refresh token đã hết hạn");
+        }
+
     }
 
              

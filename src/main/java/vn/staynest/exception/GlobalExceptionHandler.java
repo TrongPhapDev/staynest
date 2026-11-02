@@ -16,8 +16,10 @@ import java.util.stream.Collectors;
 
                                                             
                                                    
+@org.springframework.context.annotation.Import({AuthExceptionHandler.class, PaymentExceptionHandler.class})
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+        private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
                                                 
         @ExceptionHandler(ResourceNotFoundException.class)
@@ -71,23 +73,15 @@ public class GlobalExceptionHandler {
                                                   
         @ExceptionHandler(Exception.class)
         public ResponseEntity<ApiResponse<Void>> handleGeneral(Exception ex) {
+                log.error("Unhandled API failure", ex);
                 return ResponseEntity
                                 .status(HttpStatus.INTERNAL_SERVER_ERROR)       
-                                .body(ApiResponse.error(500, "Internal server error: " + ex.getMessage()));
+                                .body(ApiResponse.error(500, "Có lỗi máy chủ, vui lòng thử lại sau"));
         }
 
-        @ExceptionHandler(BadCredentialsException.class)
-        public ResponseEntity<ApiResponse<Void>> handleBadCredentials(BadCredentialsException ex) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                                .body(ApiResponse.error(401, "Email hoặc mật khẩu không đúng"));
-        }
 
-        @ExceptionHandler(InvalidRefreshTokenException.class)
-        public ResponseEntity<ApiResponse<Void>> handleInvalidRefreshToken(
-                        InvalidRefreshTokenException ex) {
-                return ResponseEntity.status(HttpStatus.UNAUTHORIZED)            
-                                .body(ApiResponse.error(401, ex.getMessage()));
-        }
+
+
 
         @ExceptionHandler(AccessDeniedException.class)
         public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
@@ -119,4 +113,16 @@ public class GlobalExceptionHandler {
                 return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                                 .body(ApiResponse.error(400, "Tham số truy vấn hoặc đường dẫn không hợp lệ"));
         }
+
+
+
+        @ExceptionHandler(org.springframework.web.bind.MissingRequestHeaderException.class)
+        public ResponseEntity<ApiResponse<Void>> handleMissingHeader(
+                        org.springframework.web.bind.MissingRequestHeaderException ex) {
+                return ResponseEntity.badRequest().body(ApiResponse.error(400, "Thiếu header bắt buộc"));
+        }
+
+
+
+
 }

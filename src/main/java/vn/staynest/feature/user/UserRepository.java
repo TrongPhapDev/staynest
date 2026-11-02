@@ -9,16 +9,18 @@ import org.springframework.stereotype.Repository;
 import jakarta.persistence.LockModeType;
 
 @Repository
-public interface UserRepository extends JpaRepository<User, Long> { // Spring Data JPA tự sinh sẵn các method CRUD:
-                                                                    // findById(), save(), delete(), findAll()... Không
-                                                                    // cần viết SQL
+public interface UserRepository extends JpaRepository<User, Long> {
 
     Optional<User> findByEmail(String email);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<User> findAuthLockedByEmail(String email);
+
     boolean existsByEmail(String email);
-    // Dịch thành SELECT COUNT(*) > 0 FROM users WHERE email = ? — dùng để check
-    // trùng email khi register
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<User> findById(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    Optional<User> findBookingActorByEmail(String email);
 }

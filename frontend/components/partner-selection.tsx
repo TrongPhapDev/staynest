@@ -1,0 +1,81 @@
+"use client";
+import { useState } from "react";
+import { type Page } from "../lib/booking-types";
+import { type Row } from "./resource-form";
+import { useApiData, Pager, ErrorBox } from "./app-ui";
+export function PropertySelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [page, setPage] = useState(0);
+  const { data, error, reload } = useApiData<Page<Row>>(
+    `properties/mine?page=${page}&size=50`,
+  );
+  return (
+    <div className="resource-select">
+      <label>
+        Chỗ nghỉ
+        <select value={value} onChange={(e) => onChange(e.target.value)}>
+          <option value="">Chọn chỗ nghỉ</option>
+          {value && !data?.content.some((row) => String(row.id) === value) && (
+            <option value={value}>Cơ sở #{value} (đã chọn)</option>
+          )}
+          {data?.content.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.name} · #{row.id}
+            </option>
+          ))}
+        </select>
+      </label>
+      {error && <ErrorBox message={error} retry={reload} />}{" "}
+      {data && (
+        <Pager page={page} total={data.meta.totalPages} onChange={setPage} />
+      )}
+    </div>
+  );
+}
+export function RoomSelect({
+  propertyId,
+  value,
+  onChange,
+}: {
+  propertyId: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [page, setPage] = useState(0);
+  const { data, error, reload } = useApiData<Page<Row>>(
+    propertyId
+      ? `room-types/mine?propertyId=${propertyId}&page=${page}&size=50`
+      : null,
+  );
+  return (
+    <div className="resource-select">
+      <label>
+        Loại phòng
+        <select
+          value={value}
+          disabled={!propertyId}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="">Chọn loại phòng</option>
+          {value && !data?.content.some((row) => String(row.id) === value) && (
+            <option value={value}>Phòng #{value} (đã chọn)</option>
+          )}
+          {data?.content.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.name} · #{row.id}
+            </option>
+          ))}
+        </select>
+      </label>
+      {error && <ErrorBox message={error} retry={reload} />}{" "}
+      {data && (
+        <Pager page={page} total={data.meta.totalPages} onChange={setPage} />
+      )}
+    </div>
+  );
+}

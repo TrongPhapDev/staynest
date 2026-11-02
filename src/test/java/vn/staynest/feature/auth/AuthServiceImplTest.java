@@ -49,6 +49,8 @@ class AuthServiceImplTest {
         AuthenticationManager authenticationManager;
         @Mock
         JwtConfig jwtConfig;
+        @Mock
+        jakarta.persistence.EntityManager em;
 
         private AuthServiceImpl service;
         private NimbusJwtDecoder decoder;
@@ -74,7 +76,7 @@ class AuthServiceImplTest {
                                 passwordEncoder,
                                 authenticationManager,
                                 encoder,
-                                jwtConfig);
+                                jwtConfig, em);
         }
 
         @Test
@@ -85,7 +87,7 @@ class AuthServiceImplTest {
                 user.setEmail("test@example.com");
                 user.setRole(User.UserRole.GUEST);
 
-                when(userRepository.findByEmail(user.getEmail()))
+                when(userRepository.findAuthLockedByEmail(user.getEmail()))
                                 .thenReturn(Optional.of(user));
 
                 when(jwtConfig.getAccessTokenExpiration())
@@ -256,171 +258,241 @@ class AuthServiceImplTest {
                 assertRefreshCookieCleared(secondResponse);
         }
 
-    private static final String REFRESH_RAW_TOKEN = "refresh-token-for-refresh-test";
-    private static final String REFRESH_TOKEN_HASH =
-            "6303b2999c3a4e3a6eef7ccdf22a29834af0e6147683040329c646f57c317546";
+        private static final String REFRESH_RAW_TOKEN = "refresh-token-for-refresh-test";
+        private static final String REFRESH_TOKEN_HASH = "6303b2999c3a4e3a6eef7ccdf22a29834af0e6147683040329c646f57c317546";
 
-    private MockHttpServletRequest refreshRequest(String rawToken) {
-        var request = new MockHttpServletRequest();
-        request.setCookies(new Cookie("refresh_token", rawToken));
-        return request;
-    }
+        private MockHttpServletRequest refreshRequest(String rawToken) {
+                var request = new MockHttpServletRequest();
+                request.setCookies(new Cookie("refresh_token", rawToken));
+                return request;
+        }
 
-    private RefreshToken validStoredRefreshToken() {
-        var token = new RefreshToken();
-        token.setUserId(1L);
-        token.setTokenHash(REFRESH_TOKEN_HASH);
-        token.setRevoked(false);
-        token.setExpiresAt(LocalDateTime.now().plusDays(1));
-        return token;
-    }
+        private RefreshToken validStoredRefreshToken() {
+                var token = new RefreshToken();
+                token.setUserId(1L);
+                token.setTokenHash(REFRESH_TOKEN_HASH);
+                token.setRevoked(false);
+                token.setExpiresAt(LocalDateTime.now().plusDays(1));
+                return token;
+        }
 
-    private void assertRefreshRejected(
-            MockHttpServletRequest request, String expectedMessage) {
-        var response = new MockHttpServletResponse();
+        private void assertRefreshRejected(
+                        MockHttpServletRequest request, String expectedMessage) {
+                var response = new MockHttpServletResponse();
 
-        var ex = assertThrows(InvalidRefreshTokenException.class,
-                () -> service.refresh(request, response));
+                var ex = assertThrows(InvalidRefreshTokenException.class,
+                                () -> service.refresh(request, response));
 
-        assertEquals(expectedMessage, ex.getMessage());
-        assertNull(response.getCookie("refresh_token"));
-    }
+                assertEquals(expectedMessage, ex.getMessage());
+                assertNull(response.getCookie("refresh_token"));
+        }
 
-    @Test
-    void refresh_withoutCookie_rejectsBeforeRepository() {
-        assertRefreshRejected(new MockHttpServletRequest(),
-                "Không tìm thấy refresh token");
+        @Test
+        void refresh_withoutCookie_rejectsBeforeRepository() {
+                assertRefreshRejected(new MockHttpServletRequest(),
+                                "Không tìm thấy refresh token");
 
-        verifyNoInteractions(refreshTokenRepository, userRepository);
-    }
+                verifyNoInteractions(refreshTokenRepository, userRepository);
+        }
 
-    @Test
-    void refresh_emptyCookie_rejectsBeforeRepository() {
-        assertRefreshRejected(refreshRequest(""),
-                "Không tìm thấy refresh token");
+        @Test
+        void refresh_emptyCookie_rejectsBeforeRepository() {
+                assertRefreshRejected(refreshRequest(""),
+                                "Không tìm thấy refresh token");
 
-        verifyNoInteractions(refreshTokenRepository, userRepository);
-    }
+                verifyNoInteractions(refreshTokenRepository, userRepository);
+        }
 
-    @Test
-    void refresh_unknownCookie_rejectsWithoutIssuingToken() {
-        when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
-                .thenReturn(Optional.empty());
+        @Test
+        void refresh_unknownCookie_rejectsWithoutIssuingToken() {
+                when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
+                                .thenReturn(Optional.empty());
 
-        assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
-                "Refresh token không hợp lệ");
+                assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
+                                "Refresh token không hợp lệ");
 
-        verify(refreshTokenRepository).findByTokenHash(REFRESH_TOKEN_HASH);
-        verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
-        verifyNoInteractions(userRepository);
-    }
+                verify(refreshTokenRepository).findByTokenHash(REFRESH_TOKEN_HASH);
+                verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
+                verifyNoInteractions(userRepository);
+        }
 
-    @Test
-    void refresh_revokedToken_rejectsWithoutIssuingToken() {
-        var token = validStoredRefreshToken();
-        token.setRevoked(true);
-        when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
-                .thenReturn(Optional.of(token));
+        @Test
+        void refresh_revokedToken_rejectsWithoutIssuingToken() {
+                var token = validStoredRefreshToken();
+                token.setRevoked(true);
+                when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
+                                .thenReturn(Optional.of(token));
 
-        assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
-                "Refresh token đã bị thu hồi");
-    }
+                assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
+                                "Refresh token đã bị thu hồi");
+        }
 
-    @Test
-    void refresh_expiredToken_rejectsWithoutIssuingToken() {
-        var token = validStoredRefreshToken();
-        token.setExpiresAt(LocalDateTime.now().minusMinutes(1));
-        when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
-                .thenReturn(Optional.of(token));
+        @Test
+        void refresh_expiredToken_rejectsWithoutIssuingToken() {
+                var token = validStoredRefreshToken();
+                token.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+                when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
+                                .thenReturn(Optional.of(token));
 
-        assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
-                "Refresh token đã hết hạn");
+                assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
+                                "Refresh token đã hết hạn");
 
-        verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
-        verifyNoInteractions(userRepository);
-    }
+                verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
+                verifyNoInteractions(userRepository);
+        }
 
-    @Test
-    void refresh_missingUser_rejectsWithoutIssuingToken() {
-        var token = validStoredRefreshToken();
-        when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
-                .thenReturn(Optional.of(token));
-        when(userRepository.findById(1L)).thenReturn(Optional.empty());
+        @Test
+        void refresh_missingUser_rejectsWithoutIssuingToken() {
+                var token = validStoredRefreshToken();
+                when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
+                                .thenReturn(Optional.of(token));
+                when(userRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
-                "Phiên đăng nhập không còn hợp lệ");
-    }
+                assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
+                                "Phiên đăng nhập không còn hợp lệ");
+        }
 
-    @Test
-    void refresh_validToken_rotatesAndRejectsSequentialReplay() throws Exception {
-        var oldToken = validStoredRefreshToken();
-        var user = new User();
-        user.setId(1L);
-        user.setEmail("test@example.com");
-        user.setFullName("Test User");
-        user.setRole(User.UserRole.GUEST);
+        @Test
+        void refresh_validToken_rotatesAndRejectsSequentialReplay() throws Exception {
+                var oldToken = validStoredRefreshToken();
+                var user = new User();
+                user.setId(1L);
+                user.setEmail("test@example.com");
+                user.setFullName("Test User");
+                user.setRole(User.UserRole.GUEST);
 
-        when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
-                .thenReturn(Optional.of(oldToken));
-        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
-        when(jwtConfig.getAccessTokenExpiration()).thenReturn(900_000L);
-        when(jwtConfig.getRefreshTokenExpiration()).thenReturn(259_200_000L);
+                when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
+                                .thenReturn(Optional.of(oldToken));
+                when(refreshTokenRepository.findLockedByTokenHash(REFRESH_TOKEN_HASH))
+                                .thenReturn(Optional.of(oldToken));
+                when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+                when(jwtConfig.getAccessTokenExpiration()).thenReturn(900_000L);
+                when(jwtConfig.getRefreshTokenExpiration()).thenReturn(259_200_000L);
 
-        var response = new MockHttpServletResponse();
-        var beforeIssue = LocalDateTime.now();
-        var result = service.refresh(refreshRequest(REFRESH_RAW_TOKEN), response);
-        var afterIssue = LocalDateTime.now();
+                var response = new MockHttpServletResponse();
+                var beforeIssue = LocalDateTime.now();
+                var result = service.refresh(refreshRequest(REFRESH_RAW_TOKEN), response);
+                var afterIssue = LocalDateTime.now();
 
-                                                                   
-        var jwt = decoder.decode(result.accessToken());
-        assertEquals(user.getEmail(), jwt.getSubject());
-        assertEquals("GUEST", jwt.getClaimAsString("role"));
-        assertEquals(900L, result.expiresIn());
-        assertEquals(user.getId(), result.user().id());
-        assertEquals(900L, Duration.between(
-                jwt.getIssuedAt(), jwt.getExpiresAt()).toSeconds());
+                                                                           
+                var jwt = decoder.decode(result.accessToken());
+                assertEquals(user.getEmail(), jwt.getSubject());
+                assertEquals("GUEST", jwt.getClaimAsString("role"));
+                assertEquals(900L, result.expiresIn());
+                assertEquals(user.getId(), result.user().id());
+                assertEquals(900L, Duration.between(
+                                jwt.getIssuedAt(), jwt.getExpiresAt()).toSeconds());
 
-        var cookie = response.getCookie("refresh_token");
-        assertNotNull(cookie);
-        assertNotEquals(REFRESH_RAW_TOKEN, cookie.getValue());
-        assertFalse(cookie.getValue().isBlank());
-        assertTrue(cookie.isHttpOnly());
-        assertEquals("/api/v1/auth", cookie.getPath());
-        assertTrue(oldToken.getRevoked());
-
-                                                          
-        var captor = ArgumentCaptor.forClass(RefreshToken.class);
-        verify(refreshTokenRepository, times(2)).save(captor.capture());
-        var newToken = captor.getAllValues().stream()
-                .filter(token -> token != oldToken)
-                .findFirst().orElseThrow();
-
-        assertEquals(user.getId(), newToken.getUserId());
-        assertFalse(newToken.getRevoked());
-        assertRefreshTokenPolicy(cookie, newToken, beforeIssue, afterIssue);
+                var cookie = response.getCookie("refresh_token");
+                assertNotNull(cookie);
+                assertNotEquals(REFRESH_RAW_TOKEN, cookie.getValue());
+                assertFalse(cookie.getValue().isBlank());
+                assertTrue(cookie.isHttpOnly());
+                assertEquals("/api/v1/auth", cookie.getPath());
+                assertTrue(oldToken.getRevoked());
 
                                                                   
-        assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
-                "Refresh token đã bị thu hồi");
-    }
+                var captor = ArgumentCaptor.forClass(RefreshToken.class);
+                verify(refreshTokenRepository, times(2)).save(captor.capture());
+                var newToken = captor.getAllValues().stream()
+                                .filter(token -> token != oldToken)
+                                .findFirst().orElseThrow();
 
-    private void assertRefreshTokenPolicy(
-            Cookie cookie, RefreshToken storedToken,
-            LocalDateTime beforeIssue, LocalDateTime afterIssue) throws Exception {
-        assertNotNull(cookie);
-        assertTrue(cookie.isHttpOnly());
-        assertEquals("/api/v1/auth", cookie.getPath());
-        assertEquals(259_200, cookie.getMaxAge());
-        assertEquals(32, Base64.getUrlDecoder().decode(cookie.getValue()).length);
+                assertEquals(user.getId(), newToken.getUserId());
+                assertFalse(newToken.getRevoked());
+                assertRefreshTokenPolicy(cookie, newToken, beforeIssue, afterIssue);
 
-        String expectedHash = HexFormat.of().formatHex(
-                MessageDigest.getInstance("SHA-256").digest(
-                        cookie.getValue().getBytes(StandardCharsets.UTF_8)));
-        assertEquals(expectedHash, storedToken.getTokenHash());
-        assertNotEquals(cookie.getValue(), storedToken.getTokenHash());
+                                                                          
+                assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
+                                "Refresh token đã bị thu hồi");
+        }
 
-                                                                    
-        assertFalse(storedToken.getExpiresAt().isBefore(beforeIssue.plusDays(3)));
-        assertFalse(storedToken.getExpiresAt().isAfter(afterIssue.plusDays(3)));
-    }
+        @Test
+        void loginLockedAfterAuthenticationDoesNotIssueCredentials() {
+                var user = new User();
+                user.setStatus(User.UserStatus.LOCKED);
+                when(userRepository.findAuthLockedByEmail("locked@example.com")).thenReturn(Optional.of(user));
+                var response = new MockHttpServletResponse();
+                assertThrows(org.springframework.security.authentication.LockedException.class,
+                                () -> service.login(new LoginRequest("locked@example.com", "password123"), response));
+                verify(em).refresh(user, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                verifyNoInteractions(refreshTokenRepository);
+                assertNull(response.getCookie("refresh_token"));
+        }
+
+        @Test
+        void refreshLockedUserDoesNotRevokeOrIssueToken() {
+                var token = validStoredRefreshToken();
+                var user = new User();
+                user.setId(1L);
+                user.setStatus(User.UserStatus.LOCKED);
+                when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH)).thenReturn(Optional.of(token));
+                when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+                assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN), "Phiên đăng nhập không còn hợp lệ");
+                verify(em).refresh(user, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                verify(refreshTokenRepository, never()).findLockedByTokenHash(any());
+                verify(refreshTokenRepository, never()).save(any());
+                assertFalse(token.getRevoked());
+        }
+
+        @Test
+        void refreshRechecksRevocationAfterUserLockAndEntityRefresh() {
+                var token = validStoredRefreshToken();
+                var user = new User();
+                user.setId(1L);
+                when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH)).thenReturn(Optional.of(token));
+                when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+                when(refreshTokenRepository.findLockedByTokenHash(REFRESH_TOKEN_HASH)).thenReturn(Optional.of(token));
+                doAnswer(invocation -> {
+                        if (invocation.getArgument(0) == token)
+                                token.setRevoked(true);
+                        return null;
+                }).when(em).refresh(any(), eq(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE));
+                assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN), "Refresh token đã bị thu hồi");
+                var order = inOrder(userRepository, refreshTokenRepository, em);
+                order.verify(refreshTokenRepository).findByTokenHash(REFRESH_TOKEN_HASH);
+                order.verify(userRepository).findById(1L);
+                order.verify(em).refresh(user, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                order.verify(refreshTokenRepository).findLockedByTokenHash(REFRESH_TOKEN_HASH);
+                order.verify(em).refresh(token, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+                verify(refreshTokenRepository, never()).save(any());
+        }
+
+        @Test
+        void refreshRechecksExpiryAfterWaitingForUserLock() {
+                var token = validStoredRefreshToken();
+                var user = new User();
+                user.setId(1L);
+                when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH)).thenReturn(Optional.of(token));
+                when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+                when(refreshTokenRepository.findLockedByTokenHash(REFRESH_TOKEN_HASH)).thenReturn(Optional.of(token));
+                doAnswer(invocation -> {
+                        if (invocation.getArgument(0) == token)
+                                token.setExpiresAt(LocalDateTime.now().minusSeconds(1));
+                        return null;
+                })
+                                .when(em).refresh(any(), eq(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE));
+                assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN), "Refresh token đã hết hạn");
+                verify(refreshTokenRepository, never()).save(any());
+        }
+
+        private void assertRefreshTokenPolicy(
+                        Cookie cookie, RefreshToken storedToken,
+                        LocalDateTime beforeIssue, LocalDateTime afterIssue) throws Exception {
+                assertNotNull(cookie);
+                assertTrue(cookie.isHttpOnly());
+                assertEquals("/api/v1/auth", cookie.getPath());
+                assertEquals(259_200, cookie.getMaxAge());
+                assertEquals(32, Base64.getUrlDecoder().decode(cookie.getValue()).length);
+
+                String expectedHash = HexFormat.of().formatHex(
+                                MessageDigest.getInstance("SHA-256").digest(
+                                                cookie.getValue().getBytes(StandardCharsets.UTF_8)));
+                assertEquals(expectedHash, storedToken.getTokenHash());
+                assertNotEquals(cookie.getValue(), storedToken.getTokenHash());
+
+                                                                            
+                assertFalse(storedToken.getExpiresAt().isBefore(beforeIssue.plusDays(3)));
+                assertFalse(storedToken.getExpiresAt().isAfter(afterIssue.plusDays(3)));
+        }
 }

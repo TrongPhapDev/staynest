@@ -1,5 +1,7 @@
 package vn.staynest.feature.partner;
 
+import vn.staynest.feature.partner.web.PartnerController;
+
 import java.util.List;
 import vn.staynest.dto.ResultPageDTO;
 import vn.staynest.exception.ResourceConflictException;
@@ -30,14 +32,18 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(PartnerController.class)
-@Import({SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class})
+@Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
 class PartnerManagementHttpTest {
     static final String URL = "/api/v1/partners/1";
     static final String ACTIVE_JSON = "{\"status\":\"ACTIVE\"}";
-    @Autowired MockMvc mockMvc;
-    @MockitoBean PartnerService service;
-    @MockitoBean JwtDecoder decoder;
-    @MockitoBean AuthenticationManager authenticationManager;
+    @Autowired
+    MockMvc mockMvc;
+    @MockitoBean
+    PartnerService service;
+    @MockitoBean
+    JwtDecoder decoder;
+    @MockitoBean
+    AuthenticationManager authenticationManager;
 
     ResultActions asRole(MockHttpServletRequestBuilder request, String role) throws Exception {
         String token = "manage-" + role;
@@ -159,27 +165,28 @@ class PartnerManagementHttpTest {
         asRole(patchBody(ACTIVE_JSON), "ADMIN").andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.message").value("Bạn không có quyền truy cập"));
     }
+
     @Test
     void listDefaultsHaveCorrectMetaAndContent() throws Exception {
         when(service.list(0, 10, "id,asc", null)).thenReturn(ResultPageDTO.of(List.of(response("ACTIVE")), 0, 10, 1));
         asRole(get("/api/v1/partners"), "ADMIN").andExpect(status().isOk())
-            .andExpect(jsonPath("$.data.meta.page").value(0))
-            .andExpect(jsonPath("$.data.meta.totalElements").value(1))
-            .andExpect(jsonPath("$.data.content[0].id").value(1));
+                .andExpect(jsonPath("$.data.meta.page").value(0))
+                .andExpect(jsonPath("$.data.meta.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(1));
         verify(service).list(0, 10, "id,asc", null);
     }
 
     @Test
     void invalidPageTypeIs400() throws Exception {
         asRole(get("/api/v1/partners").param("page", "abc"), "ADMIN")
-            .andExpect(status().isBadRequest()).andExpect(jsonPath("$.statusCode").value(400));
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.statusCode").value(400));
         verifyNoInteractions(service);
     }
 
     @Test
     void invalidStatusFilterIs400() throws Exception {
         asRole(get("/api/v1/partners").param("status", "ACTIVEE"), "ADMIN")
-            .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }
 
@@ -192,8 +199,8 @@ class PartnerManagementHttpTest {
     @Test
     void deleteAdminReturns200AndNullData() throws Exception {
         asRole(delete(URL), "ADMIN").andExpect(status().isOk())
-            .andExpect(jsonPath("$.statusCode").value(200))
-            .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+                .andExpect(jsonPath("$.statusCode").value(200))
+                .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
         verify(service).delete(1L);
     }
 
@@ -206,9 +213,9 @@ class PartnerManagementHttpTest {
     @Test
     void deleteConflictHasSafe409Response() throws Exception {
         doThrow(new ResourceConflictException("Không thể xóa hồ sơ", new RuntimeException("SQL secret")))
-            .when(service).delete(1L);
+                .when(service).delete(1L);
         asRole(delete(URL), "ADMIN").andExpect(status().isConflict())
-            .andExpect(jsonPath("$.statusCode").value(409))
-            .andExpect(jsonPath("$.message").value("Không thể xóa hồ sơ"));
+                .andExpect(jsonPath("$.statusCode").value(409))
+                .andExpect(jsonPath("$.message").value("Không thể xóa hồ sơ"));
     }
 }

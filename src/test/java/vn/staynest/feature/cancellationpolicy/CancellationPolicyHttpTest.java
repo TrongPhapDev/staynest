@@ -1,5 +1,9 @@
 package vn.staynest.feature.cancellationpolicy;
 
+import vn.staynest.feature.cancellationpolicy.web.CancellationPolicyAdminController;
+import vn.staynest.feature.cancellationpolicy.web.CancellationPolicyCatalogController;
+import vn.staynest.feature.cancellationpolicy.web.CancellationPolicyController;
+
 import java.math.BigDecimal;
 import java.util.List;
 import org.junit.jupiter.api.Test;

@@ -29,9 +29,12 @@ import static org.mockito.Mockito.*;
                                                                                                     
 @ExtendWith(MockitoExtension.class)
 class PartnerAdminServiceTest {
-    @Mock PartnerRepository partners;
-    @Mock UserRepository users;
-    @Mock SecurityUtil security;
+    @Mock
+    PartnerRepository partners;
+    @Mock
+    UserRepository users;
+    @Mock
+    SecurityUtil security;
     PartnerServiceImpl service;
 
     @BeforeEach
@@ -47,7 +50,9 @@ class PartnerAdminServiceTest {
         when(users.findByEmail("admin@example.com")).thenReturn(Optional.of(actor));
     }
 
-    void admin() { actor(User.UserRole.ADMIN, User.UserStatus.ACTIVE); }
+    void admin() {
+        actor(User.UserRole.ADMIN, User.UserStatus.ACTIVE);
+    }
 
     Partner pending() {
         Partner p = new Partner();
@@ -85,7 +90,7 @@ class PartnerAdminServiceTest {
     void emptyPatchDoesNotTouchPartner() {
         admin();
         assertThrows(InvalidRequestException.class,
-            () -> service.update(1L, new UpdatePartnerRequest(null, null)));
+                () -> service.update(1L, new UpdatePartnerRequest(null, null)));
         verifyNoInteractions(partners);
     }
 
@@ -93,7 +98,7 @@ class PartnerAdminServiceTest {
     void blankNameDoesNotTouchPartner() {
         admin();
         assertThrows(InvalidRequestException.class,
-            () -> service.update(1L, new UpdatePartnerRequest("   ", Partner.PartnerStatus.ACTIVE)));
+                () -> service.update(1L, new UpdatePartnerRequest("   ", Partner.PartnerStatus.ACTIVE)));
         verifyNoInteractions(partners);
     }
 
@@ -102,7 +107,7 @@ class PartnerAdminServiceTest {
         admin();
         when(partners.findLockedById(999L)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class,
-            () -> service.update(999L, new UpdatePartnerRequest(null, Partner.PartnerStatus.ACTIVE)));
+                () -> service.update(999L, new UpdatePartnerRequest(null, Partner.PartnerStatus.ACTIVE)));
         verify(partners, never()).flush();
     }
 
@@ -130,7 +135,7 @@ class PartnerAdminServiceTest {
     void lockedAdminCannotUpdate() {
         actor(User.UserRole.ADMIN, User.UserStatus.LOCKED);
         assertThrows(AccessDeniedException.class,
-            () -> service.update(1L, new UpdatePartnerRequest(null, Partner.PartnerStatus.ACTIVE)));
+                () -> service.update(1L, new UpdatePartnerRequest(null, Partner.PartnerStatus.ACTIVE)));
         verifyNoInteractions(partners);
     }
 
@@ -156,16 +161,17 @@ class PartnerAdminServiceTest {
         p.setStatus(Partner.PartnerStatus.SUSPENDED);
         when(partners.findLockedById(1L)).thenReturn(Optional.of(p));
         assertEquals("ACTIVE", service.update(1L,
-            new UpdatePartnerRequest(null, Partner.PartnerStatus.ACTIVE)).status());
+                new UpdatePartnerRequest(null, Partner.PartnerStatus.ACTIVE)).status());
         assertEquals("ACTIVE", service.update(1L,
-            new UpdatePartnerRequest(null, Partner.PartnerStatus.ACTIVE)).status());
+                new UpdatePartnerRequest(null, Partner.PartnerStatus.ACTIVE)).status());
         verify(users, never()).save(any());
     }
+
     @Test
     void listStatusUsesFilteredCountAndSafeDto() {
         admin();
         when(partners.findAllByStatus(eq(Partner.PartnerStatus.PENDING), any(Pageable.class)))
-            .thenReturn(new PageImpl<>(List.of(pending()), PageRequest.of(0, 1), 21));
+                .thenReturn(new PageImpl<>(List.of(pending()), PageRequest.of(0, 1), 21));
         var result = service.list(0, 1, "id,asc", Partner.PartnerStatus.PENDING);
         assertEquals(1, result.content().size());
         assertEquals(21L, result.meta().totalElements());
@@ -178,7 +184,7 @@ class PartnerAdminServiceTest {
     void listAllHasStableSecondaryIdOrdering() {
         admin();
         when(partners.findAll(any(Pageable.class)))
-            .thenReturn(new PageImpl<>(List.of(pending()), PageRequest.of(0, 10), 1));
+                .thenReturn(new PageImpl<>(List.of(pending()), PageRequest.of(0, 10), 1));
         service.list(0, 10, "companyName,desc", null);
         var captor = ArgumentCaptor.forClass(Pageable.class);
         verify(partners).findAll(captor.capture());
@@ -189,7 +195,7 @@ class PartnerAdminServiceTest {
     @Test
     void listRejectsInvalidBoundsBeforeRepository() {
         admin();
-        for (int[] args : new int[][] {{-1, 10}, {0, 0}, {0, 51}}) {
+        for (int[] args : new int[][] { { -1, 10 }, { 0, 0 }, { 0, 51 } }) {
             assertThrows(InvalidRequestException.class, () -> service.list(args[0], args[1], "id,asc", null));
         }
         verifyNoInteractions(partners);
@@ -198,7 +204,7 @@ class PartnerAdminServiceTest {
     @Test
     void listRejectsUnknownOrMalformedSort() {
         admin();
-        for (String sort : new String[] {null, "id", "id,", "id,up", "passwordHash,asc", "id,asc,extra"}) {
+        for (String sort : new String[] { null, "id", "id,", "id,up", "passwordHash,asc", "id,asc,extra" }) {
             assertThrows(InvalidRequestException.class, () -> service.list(0, 10, sort, null));
         }
         verifyNoInteractions(partners);

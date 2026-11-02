@@ -1,5 +1,7 @@
 package vn.staynest.feature.auth;
 
+import vn.staynest.feature.auth.web.AuthController;
+
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import vn.staynest.exception.InvalidRefreshTokenException;
@@ -72,6 +74,16 @@ class AuthControllerHttpTest {
 
         verify(authService).login(eq(new LoginRequest(EMAIL, "password123")),
                 any(HttpServletResponse.class));
+    }
+
+    @Test
+    void loginLockedAccountIs401WithSafeMessageAndNoCookie() throws Exception {
+        when(authService.login(any(), any()))
+                .thenThrow(new org.springframework.security.authentication.LockedException("internal status detail"));
+        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN_JSON))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Thông tin đăng nhập không hợp lệ"))
+                .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
     }
 
     @Test

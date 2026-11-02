@@ -23,6 +23,20 @@ jwt:
   refresh-token-expiration: 259200000 # 3 days (in ms)
 
 app:
+  payment:
+    refund:
+      enabled: true
+      batch-size: 20
+      delay-ms: 60000
+      initial-delay-ms: 60000
+      initial-backoff-seconds: 60
+      max-backoff-seconds: 3600
+  booking:
+    expiry:
+      enabled: true
+      batch-size: 50
+      delay-ms: 60000
+      initial-delay-ms: 60000
   seed-data: true
   upload:
     base-dir: ./uploads
