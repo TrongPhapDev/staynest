@@ -355,8 +355,6 @@ export function BookingDetail({ id }: { id: string }) {
                     disabled={busy}
                   >
                     <option value="VNPAY">VNPAY</option>
-                    <option value="MOMO">MoMo</option>
-                    <option value="STRIPE">Stripe</option>
                   </select>
                 </label>
                 <button
@@ -505,13 +503,32 @@ export function BookingDetail({ id }: { id: string }) {
                         <Status value={attempt.paymentStatus} />
                       </td>
                       <td>{money(attempt.amount)}</td>
-                      <td>{money(attempt.refundAmount)}</td>
+                      <td>
+                        {money(attempt.refundAmount)}
+                        {attempt.refundReason && (
+                          <small className="refund-explanation">
+                            {{
+                              GUEST_CANCELLATION: "Do hủy đặt phòng",
+                              LATE_PAYMENT: "Tiền đến sau hạn giữ phòng",
+                              DUPLICATE_PAYMENT: "Thanh toán trùng",
+                            }[attempt.refundReason] || "Theo yêu cầu hoàn tiền"}
+                          </small>
+                        )}
+                        {attempt.paymentStatus === "REFUND_PENDING" && (
+                          <small className="refund-explanation">
+                            Đang chờ xử lý, chưa xác nhận đã hoàn tiền.
+                          </small>
+                        )}
+                        {attempt.refundedAt && (
+                          <small className="refund-explanation">
+                            Đã hoàn: {time(attempt.refundedAt)}
+                          </small>
+                        )}
+                      </td>
                       <td>{time(attempt.paidAt || attempt.createdAt)}</td>
                       {user?.role === "ADMIN" && (
                         <td>
-                          {["REFUND_FAILED", "REFUND_PENDING"].includes(
-                            attempt.paymentStatus,
-                          ) && (
+                          {attempt.paymentStatus === "REFUND_FAILED" && (
                             <button
                               className="outline-button"
                               disabled={busy}

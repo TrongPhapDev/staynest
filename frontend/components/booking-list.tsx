@@ -10,6 +10,7 @@ import {
 } from "../lib/booking-types";
 import { useApiData, ErrorBox, Pager, Status, Empty } from "./app-ui";
 import { displayDate } from "./trip-ui";
+import { PropertySelect } from "./partner-selection";
 const statuses = [
   "PENDING",
   "CONFIRMED",
@@ -28,12 +29,15 @@ export function BookingList({
 }) {
   const [page, setPage] = useState(0),
     [status, setStatus] = useState("");
+  const [selectedProperty, setSelectedProperty] = useState("");
   const params = new URLSearchParams({
     page: String(page),
     size: "10",
     sort: "createdAt,desc",
   });
   if (status) params.set("status", status);
+  if (mode === "all" && selectedProperty)
+    params.set("propertyId", selectedProperty);
   const path =
     mode === "my"
       ? "bookings/my"
@@ -70,6 +74,16 @@ export function BookingList({
         </nav>
       )}
       <div className="table-toolbar">
+        {mode === "all" && (
+          <PropertySelect
+            allowAll
+            value={selectedProperty}
+            onChange={(value) => {
+              setSelectedProperty(value);
+              setPage(0);
+            }}
+          />
+        )}
         <label>
           Trạng thái
           <select
