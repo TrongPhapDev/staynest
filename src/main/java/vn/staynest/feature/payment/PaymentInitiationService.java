@@ -28,6 +28,13 @@ public class PaymentInitiationService {
         this.gateways = gateways;
     }
 
+    public Result resume(Long bookingId) {
+        if (bookingId == null || bookingId <= 0) throw new InvalidRequestException("Booking ID không hợp lệ");
+        var prepared = transactions.resume(bookingId);
+        check(prepared);
+        return new Result(prepared.response().paymentUrl() == null ? 202 : 200, prepared.response());
+    }
+
     public Result initiate(InitiatePaymentRequest input, String key) {
         var command = PaymentAttemptCommand.from(input, key);
         var gateway = gateways.find(command.paymentMethod());

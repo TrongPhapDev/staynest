@@ -70,6 +70,19 @@ public class PaymentInitiationTransactions {
         }
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW, isolation = Isolation.READ_COMMITTED, timeout = 15)
+    public Prepared resume(Long bookingId) {
+        var locked = lock(bookingId);
+        expire(locked.root());
+        if (locked.root().getStatus() != Booking.BookingStatus.PENDING) return reject(Rejection.STATE, null);
+        for (var payment : locked.attempts()) {
+            if (payment.getPaymentStatus() == Payment.PaymentStatus.PENDING) {
+                return new Prepared(PaymentInitiationResponse.from(payment, locked.root()), false, false, null, null);
+            }
+        }
+        return reject(Rejection.STATE, null);
+    }
+
     private Prepared reject(Rejection reason, Long activeId) {
         return new Prepared(null, false, false, reason, activeId);
     }

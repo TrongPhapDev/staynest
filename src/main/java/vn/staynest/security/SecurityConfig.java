@@ -159,7 +159,7 @@ public class SecurityConfig {
             .hasAnyRole("PARTNER", "ADMIN")
             .requestMatchers(HttpMethod.GET, "/api/v1/bookings/**", "/api/v1/payments/booking/*")
             .hasAnyRole("GUEST", "PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.POST, "/api/v1/bookings", "/api/v1/bookings/*/cancel", "/api/v1/payments")
+            .requestMatchers(HttpMethod.POST, "/api/v1/bookings", "/api/v1/bookings/*/cancel", "/api/v1/payments", "/api/v1/payments/booking/*/resume")
             .hasAnyRole("GUEST", "PARTNER", "ADMIN")
 
             .requestMatchers(

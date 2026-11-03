@@ -18,6 +18,13 @@ public class PaymentInitiationController {
         this.service = service;
     }
 
+    @PostMapping("/booking/{bookingId}/resume")
+    public ResponseEntity<ApiResponse<PaymentInitiationResponse>> resume(@PathVariable Long bookingId) {
+        var result = service.resume(bookingId);
+        return ResponseEntity.status(result.httpStatus()).body(new ApiResponse<>(result.httpStatus(), result.response(),
+                result.httpStatus() == 202 ? "Đang chờ liên kết thanh toán" : "Tiếp tục lượt thanh toán đang chờ", LocalDateTime.now()));
+    }
+
     @PostMapping
     public ResponseEntity<ApiResponse<PaymentInitiationResponse>> initiate(
             @Valid @RequestBody InitiatePaymentRequest request,

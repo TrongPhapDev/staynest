@@ -43,6 +43,17 @@ class PaymentInitiationHttpTest {
     }
 
     @Test
+    void resumeRequiresLoginAndUsesExistingPaymentWithoutNewKey() throws Exception {
+        when(service.resume(5L)).thenReturn(new PaymentInitiationService.Result(200, null));
+        mvc.perform(post("/api/v1/payments/booking/5/resume").with(authentication(
+                UsernamePasswordAuthenticationToken.authenticated("guest", "test", List.of(new SimpleGrantedAuthority("ROLE_GUEST"))))))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/v1/payments/booking/5/resume")).andExpect(status().isUnauthorized());
+        verify(service).resume(5L);
+        verify(service, never()).initiate(any(), anyString());
+    }
+
+    @Test
     void createdReplayAndUncertainResponsesHaveMatchingWrapperStatus() throws Exception {
         for (int status : List.of(201, 200, 202)) {
             when(service.initiate(any(), anyString())).thenReturn(new PaymentInitiationService.Result(status, null));
