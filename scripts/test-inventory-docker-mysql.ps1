@@ -3,7 +3,8 @@ param([string]$MavenCommand = '',
     [string]$TestClass='AvailabilityMySqlIntegrationTest')
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
-if (!$MavenCommand) { $MavenCommand = Join-Path $projectRoot 'mvnw.cmd' }
+$backendRoot = Join-Path $projectRoot 'backend'
+if (!$MavenCommand) { $MavenCommand = Join-Path $backendRoot 'mvnw.cmd' }
 $dockerCommand = (Get-Command docker.exe -ErrorAction SilentlyContinue).Source
 if (!$dockerCommand) { $dockerCommand = 'C:\Program Files\Docker\Docker\resources\bin\docker.exe' }
 $runId = [Guid]::NewGuid().ToString('N').Substring(0,12)
@@ -26,9 +27,9 @@ function Invoke-TestDocker([string[]]$DockerArguments) {
     if($dockerExit -ne 0) { throw "Docker failed ($dockerExit); inspect $runDirectory/docker-last-stderr.log" }
     return $output
 }
-Push-Location $projectRoot
+Push-Location $backendRoot
 try {
-                                                                                  
+
     $imageId = Invoke-TestDocker -DockerArguments @('image','inspect','mysql:8.4','--format','{{.Id}}')
     Invoke-TestDocker -DockerArguments @('run','--detach','--rm','--pull=never','--name',$containerName,
         '--label',"staynest.inventory-it=$runId",'--publish','127.0.0.1::3306',
@@ -58,7 +59,7 @@ try {
     $result=$LASTEXITCODE
     Get-Content (Join-Path $runDirectory 'tests.log') -Tail 20
     $testPackage=switch($TestClass) {'SearchMySqlIntegrationTest' {'search'} 'BookingModelMySqlIntegrationTest' {'booking'} 'BookingControllerIntegrationTest' {'booking'} 'BookingReadIntegrationTest' {'booking'} 'BookingCancellationIntegrationTest' {'booking'} 'PaymentModelMySqlIntegrationTest' {'booking'} 'PaymentInitiationMySqlIntegrationTest' {'booking'} 'PaymentHistoryMySqlIntegrationTest' {'booking'} 'AcceptedPaymentMySqlIntegrationTest' {'booking'} 'PaymentResultMySqlIntegrationTest' {'booking'} 'ConfirmedCancellationMySqlIntegrationTest' {'booking'} 'RefundMySqlIntegrationTest' {'booking'} 'RefundAdminMySqlIntegrationTest' {'booking'} 'RefundDispatchMySqlIntegrationTest' {'booking'} 'BookingCheckInMySqlIntegrationTest' {'booking'} 'BookingCompleteMySqlIntegrationTest' {'booking'} 'BookingNoShowMySqlIntegrationTest' {'booking'} 'AdminStatsMySqlIntegrationTest' {'booking'} 'AuthRotationMySqlIntegrationTest' {'auth'} default {'availability'}}
-    $report=Join-Path $projectRoot "target/verification/surefire-reports/TEST-vn.staynest.feature.$testPackage.$TestClass.xml"
+    $report=Join-Path $backendRoot "target/verification/surefire-reports/TEST-vn.staynest.feature.$testPackage.$TestClass.xml"
     if(Test-Path -LiteralPath $report) { Copy-Item -LiteralPath $report -Destination (Join-Path $runDirectory 'test-report.xml') }
 } finally {
     $env:STAYNEST_MYSQL_TEST_URL=$oldUrl; $env:STAYNEST_MYSQL_TEST_PASSWORD=$oldPassword

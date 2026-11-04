@@ -41,3 +41,7 @@ Các browser/REA script đã chuyển sang `.cts` (TypeScript dùng CommonJS). D
 Backend có nhóm `web`, `booking/read`, `payment/gateway`. Helper có truy cập package-private vẫn ở gốc. AuthExceptionHandler và PaymentExceptionHandler ưu tiên trước global generic fallback; GlobalExceptionHandler import chúng để các MVC slice hiện có cũng dùng đúng mapping. Cả ba vẫn dùng cùng envelope/status HTTP.
 
 Khi chạy standalone thủ công, chép `public` và `.next/static` vào `.next/standalone` **trước** khi khởi động `server.js`. Dockerfile đã thực hiện thứ tự này. Không dùng `next start` để nghiệm thu bản standalone.
+
+## Repository layout
+
+Backend source, Maven Wrapper and Dockerfile are in `backend/`; Next.js is in `frontend/`. Run Compose and shared scripts from the repository root. Run Maven from `backend/`; its output is `backend/target/`. Shared evidence logs remain in root `target/`. Public documentation is in `docs/public/`; AI instructions and internal notes stay local.

@@ -12,11 +12,13 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+          cache-dependency-path: backend/pom.xml
       - name: Unit and MVC tests without a database
         shell: pwsh
         run: ./scripts/verify-backend.ps1
       - name: Package backend
         run: mvn -B -DskipTests package
+        working-directory: backend
   frontend:
     runs-on: ubuntu-latest
     steps:

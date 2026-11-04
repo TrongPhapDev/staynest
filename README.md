@@ -36,7 +36,7 @@ Trọng tâm kỹ thuật là thiết kế REST API, xác thực và phân quy�
 
 ### Trạng thái phát triển
 
-Frontend local đã có trong [`frontend/`](frontend/README.md), dùng **Next.js, React và TypeScript**: các luồng Guest, Partner và Admin nối với API hiện có. Xem [hướng dẫn chạy và phạm vi nghiệm thu](frontend/HANDOFF.md). Các phần phụ thuộc gateway, File/Review/Promotion và User management API vẫn đang phát triển; không coi đó là chức năng đã nghiệm thu production.
+Frontend local đã có trong [`frontend/`](frontend/README.md), dùng **Next.js, React và TypeScript**: các luồng Guest, Partner và Admin nối với API hiện có. Xem [hướng dẫn chạy và phạm vi nghiệm thu](RUNNING.md). Các phần phụ thuộc gateway, File/Review/Promotion và User management API vẫn đang phát triển; không coi đó là chức năng đã nghiệm thu production.
 
 Dự án đang được triển khai. Đối chiếu chức năng với mã nguồn của phiên bản đang xem; có giao diện hoặc endpoint chưa đồng nghĩa đã tích hợp gateway và nghiệm thu production.
 
@@ -62,7 +62,7 @@ Dự án đang được triển khai. Đối chiếu chức năng với mã ngu�
 | Testing | JUnit 5, Mockito, Spring Boot Test, MockMvc |
 | Build | Maven Wrapper |
 
-Version và dependency được quản lý trong [pom.xml](pom.xml).
+Version và dependency được quản lý trong [backend/pom.xml](backend/pom.xml).
 
 ## Kiến trúc
 
@@ -80,7 +80,19 @@ flowchart LR
 Controller nhận và validate request; Service xử lý nghiệp vụ và transaction; Repository truy cập dữ liệu. Response sử dụng DTO riêng và wrapper `ApiResponse<T>`.
 
 ```text
-src/
+staynest/
+├── backend/       # Spring Boot: src, pom.xml, Maven Wrapper, Dockerfile
+├── frontend/      # Next.js: app, components, package.json, Dockerfile
+├── scripts/       # Build, verification và local tooling
+├── docs/          # Tài liệu nội bộ
+├── .github/       # CI
+└── compose.yaml   # Chạy toàn bộ hệ thống
+```
+
+Cấu trúc bên trong backend:
+
+```text
+backend/src/
 ├── main/
 │   ├── java/vn/staynest/
 │   │   ├── config/          # Cấu hình ứng dụng, CORS, upload, dev/test seed
@@ -153,6 +165,7 @@ $staynestRng.GetBytes($staynestKeyBytes)
 $env:JWT_SECRET = [Convert]::ToBase64String($staynestKeyBytes)
 $staynestRng.Dispose()
 
+cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
@@ -167,6 +180,7 @@ export SPRING_DATASOURCE_USERNAME="your_mysql_user"
 export SPRING_DATASOURCE_PASSWORD="your_mysql_password"
 export JWT_SECRET="$(openssl rand -base64 32)"
 
+cd backend
 chmod +x mvnw
 ./mvnw spring-boot:run
 ```
@@ -213,13 +227,14 @@ Trong terminal đã cấu hình tài khoản MySQL và `JWT_SECRET`, chuyển JD
 $env:SPRING_DATASOURCE_URL = "jdbc:mysql://localhost:3306/staynest_test?serverTimezone=UTC"
 
 # Chạy test hiện có.
+cd backend
 .\mvnw.cmd test
 
 # Chạy riêng một class test.
 .\mvnw.cmd "-Dtest=SecurityConfigTest" test
 ```
 
-Linux/macOS dùng `export SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/staynest_test?serverTimezone=UTC"`, sau đó `./mvnw test`.
+Linux/macOS dùng `export SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/staynest_test?serverTimezone=UTC"`, sau đó chạy `./mvnw test` trong `backend/`.
 
 Test feature hiện phần lớn là placeholder; test chạy qua chưa chứng minh các luồng nghiệp vụ đã hoàn thành. Roadmap kiểm thử gồm unit test cho quyết định nghiệp vụ, MockMvc cho HTTP/security và integration/concurrency test trên MySQL cho constraint, rollback và khóa tồn kho.
 
@@ -234,7 +249,7 @@ Test feature hiện phần lớn là placeholder; test chạy qua chưa chứng 
 - [ ] Bổ sung test nghiệp vụ, test cạnh tranh và migration quản lý schema.
 - [ ] Xây dựng frontend Next.js để sử dụng API.
 
-Bản mô tả hệ thống và schema mục tiêu có trong [tài liệu thiết kế Mini OTA](Tai-lieu-Mini-OTA-rut-gon-Intern-Fullstack.docx).
+Bản mô tả hệ thống và schema mục tiêu có trong [tài liệu thiết kế Mini OTA](docs/public/README.md).
 
 ## Góp ý
 

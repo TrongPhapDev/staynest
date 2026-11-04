@@ -2,10 +2,11 @@ param(
     [string]$MavenCommand = '',
     [string]$MySqlDirectory = 'C:\Program Files\MySQL\MySQL Server 8.0\bin'
 )
-                                                                               
+
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
-if (!$MavenCommand) { $MavenCommand = Join-Path $projectRoot 'mvnw.cmd' }
+$backendRoot = Join-Path $projectRoot 'backend'
+if (!$MavenCommand) { $MavenCommand = Join-Path $backendRoot 'mvnw.cmd' }
 $runDirectory = Join-Path $projectRoot ('target/inventory-native-' + [Guid]::NewGuid().ToString('N').Substring(0,12))
 New-Item -ItemType Directory -Path $runDirectory | Out-Null
 $dataDirectory = Join-Path $runDirectory 'data'
@@ -18,9 +19,9 @@ $oldTemp = $env:TMP
 $oldTempLong = $env:TEMP
 $serverProcess = $null
 $result = 1
-Push-Location $projectRoot
+Push-Location $backendRoot
 try {
-                                                                                       
+
     $env:TMP=$runDirectory; $env:TEMP=$runDirectory
     $init = Start-Process -FilePath $serverCommand -WindowStyle Hidden -PassThru -Wait `
         -ArgumentList @('--no-defaults','--initialize-insecure',"--datadir=$dataDirectory") `
@@ -54,7 +55,7 @@ try {
     $env:STAYNEST_MYSQL_TEST_URL=$oldUrl; $env:STAYNEST_MYSQL_TEST_PASSWORD=$oldPassword
     $env:TMP=$oldTemp; $env:TEMP=$oldTempLong
     if($serverProcess -and !$serverProcess.HasExited) {
-                                                                                           
+
         Stop-Process -Id $serverProcess.Id
         Write-Output 'Stopped this run''s isolated MySQL process; retained logs/datadir under target.'
     }

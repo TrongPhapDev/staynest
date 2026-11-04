@@ -2,7 +2,7 @@ HELP.md
 .env
 .env.local
 target/
-.mvn/wrapper/maven-wrapper.jar
+**/.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 
@@ -35,5 +35,19 @@ build/
 .vscode/
 
 ### Project private folders (docs nội bộ + hướng dẫn AI) ###
-docs/
+/docs/*
+!/docs/public/
 GTcode/
+
+### AI instructions and local tooling ###
+AGENTS.md
+CLAUDE.md
+.claude/
+.codex/
+.agents/
+/backdate_commits_staynest.ps1
+
+### Private project documents ###
+/*.docx
+/frontend/DEMO_DATA.md
+/frontend/HANDOFF.md

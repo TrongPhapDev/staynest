@@ -6,7 +6,7 @@ import java.util.Map;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.yaml.snakeyaml.Yaml;
 
-                                                                                
+
 public class GrantDemoAdmin {
     private static final String EMAIL = "demo.admin@example.test";
     private static final String PASSWORD = "DemoPass123!";
@@ -31,7 +31,7 @@ public class GrantDemoAdmin {
         long expectedId = Long.parseLong(args[0]);
         if (expectedId <= 0) throw new IllegalArgumentException("Positive demo user ID required");
         Map<?, ?> config;
-        try (var input = Files.newInputStream(Path.of("src/main/resources/application.yml"))) {
+        try (var input = Files.newInputStream(Path.of("backend/src/main/resources/application.yml"))) {
             config = new Yaml().load(input);
         }
         var spring = (Map<?, ?>) config.get("spring");

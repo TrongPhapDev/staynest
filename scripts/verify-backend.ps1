@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-Push-Location (Join-Path $PSScriptRoot '..')
+Push-Location (Join-Path $PSScriptRoot '../backend')
 try {
     $classes = @(Get-ChildItem src/test/java -Recurse -Filter '*Test.java' | Where-Object {
         $_.Name -notmatch 'IntegrationTest' -and
@@ -10,7 +10,7 @@ try {
         $Matches[1] + '.' + $_.BaseName
     })
     if ($classes.Count -eq 0) { throw 'No unit/MVC tests found' }
-    $maven = if ($env:MAVEN_CMD) { $env:MAVEN_CMD } elseif (Get-Command mvn -ErrorAction SilentlyContinue) { 'mvn' } else { './mvnw.cmd' }
+    $maven = if ($env:MAVEN_CMD) { $env:MAVEN_CMD } elseif (Get-Command mvn -ErrorAction SilentlyContinue) { 'mvn' } elseif ($IsWindows) { './mvnw.cmd' } else { './mvnw' }
     & $maven -B "-Dtest=$($classes -join ',')" test
     if ($LASTEXITCODE -ne 0) { throw 'Backend verification failed' }
 } finally {

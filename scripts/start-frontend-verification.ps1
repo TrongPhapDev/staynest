@@ -1,6 +1,7 @@
 param([int]$BackendPort=18080,[int]$FrontendPort=13000)
 $ErrorActionPreference='Stop'
 $root=Split-Path -Parent $PSScriptRoot
+$backendRoot=Join-Path $root 'backend'
 $run=Join-Path $root ('target/frontend-live-'+[Guid]::NewGuid().ToString('N').Substring(0,12))
 $mysqlBin='C:\Program Files\MySQL\MySQL Server 8.0\bin'
 $node='C:\Users\Admin\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe'
@@ -29,11 +30,11 @@ try {
     $match=[regex]::Match($runtime.CommandLine,'@([^ ]+\.argfile)')
     if(!$match.Success){throw 'No IDE runtime classpath; compile backend first'}
     $classpath=Get-Content $match.Groups[1].Value -Raw
-    $classpath=$classpath.Replace((Join-Path $root 'target\classes'),(Join-Path $root 'target\verification\classes'))
-$classpath=$classpath.Replace((Join-Path $root 'target\classes').Replace('\','\\'),(Join-Path $root 'target\verification\classes').Replace('\','\\'))
+    $classpath=$classpath.Replace((Join-Path $backendRoot 'target\classes'),(Join-Path $backendRoot 'target\verification\classes'))
+$classpath=$classpath.Replace((Join-Path $backendRoot 'target\classes').Replace('\','\\'),(Join-Path $backendRoot 'target\verification\classes').Replace('\','\\'))
 if(!$classpath.Contains('verification')){throw 'Refusing to start without isolated verification classes'}
     $argsFile=Join-Path $run 'classpath.args';Set-Content $argsFile $classpath
-    $backend=Start-Process $java -WorkingDirectory $root -ArgumentList @("@$argsFile",'-Dspring.devtools.restart.enabled=false','vn.staynest.StayNestApplication',"--server.port=$BackendPort",'--spring.profiles.active=dev',"--spring.datasource.url=jdbc:mysql://127.0.0.1:$dbPort/staynest_frontend_verify?allowPublicKeyRetrieval=true&useSSL=false&connectionTimeZone=UTC",'--spring.datasource.username=root','--spring.datasource.password=','--spring.jpa.hibernate.ddl-auto=create-drop','--spring.jpa.show-sql=false','--app.booking.expiry.enabled=false','--app.payment.refund.enabled=false') -WindowStyle Hidden -PassThru -RedirectStandardOutput "$run/backend.log" -RedirectStandardError "$run/backend.err"
+    $backend=Start-Process $java -WorkingDirectory $backendRoot -ArgumentList @("@$argsFile",'-Dspring.devtools.restart.enabled=false','vn.staynest.StayNestApplication',"--server.port=$BackendPort",'--spring.profiles.active=dev',"--spring.datasource.url=jdbc:mysql://127.0.0.1:$dbPort/staynest_frontend_verify?allowPublicKeyRetrieval=true&useSSL=false&connectionTimeZone=UTC",'--spring.datasource.username=root','--spring.datasource.password=','--spring.jpa.hibernate.ddl-auto=create-drop','--spring.jpa.show-sql=false','--app.booking.expiry.enabled=false','--app.payment.refund.enabled=false') -WindowStyle Hidden -PassThru -RedirectStandardOutput "$run/backend.log" -RedirectStandardError "$run/backend.err"
     $processes+=@{id=$backend.Id;match=$argsFile}
     $ready=$false
     for($i=0;$i -lt 75;$i++){if($backend.HasExited){throw "Backend exited: $run/backend.log"};try{$r=Invoke-WebRequest "http://127.0.0.1:$BackendPort/api/v1/properties" -TimeoutSec 2;if($r.StatusCode -eq 200){$ready=$true;break}}catch{};Start-Sleep -Seconds 1}
