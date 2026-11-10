@@ -7,6 +7,7 @@ import org.hibernate.annotations.Check;
 import org.hibernate.annotations.Immutable;
 import vn.staynest.feature.roomtype.RoomType;
 import vn.staynest.feature.rateplan.RatePlan;
+import vn.staynest.feature.booking.dto.BookingNightPrice;
 
 @Entity
 @Immutable

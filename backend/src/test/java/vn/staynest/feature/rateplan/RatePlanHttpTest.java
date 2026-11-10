@@ -1,6 +1,6 @@
 package vn.staynest.feature.rateplan;
 
-import vn.staynest.feature.rateplan.web.RatePlanController;
+import vn.staynest.feature.rateplan.partner.RatePlanPartnerController;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -25,10 +25,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(RatePlanController.class)
+@WebMvcTest(RatePlanPartnerController.class)
 @Import({SecurityConfig.class,GlobalExceptionHandler.class,UploadProperties.class})
 class RatePlanHttpTest {
-    static final String URL="/api/v1/rate-plans";
+    static final String URL="/api/v1/partner/rate-plans";
     static final String FORM="""
         {"roomTypeId":31,"cancellationPolicyId":11,"name":"Saver","isRefundable":false,"priceModifierPercent":-10,"status":"ACTIVE"}
         """;
@@ -39,6 +39,7 @@ class RatePlanHttpTest {
     ResultActions asRole(MockHttpServletRequestBuilder request,String role)throws Exception{
         String token="rate-"+role;
         when(decoder.decode(token)).thenReturn(Jwt.withTokenValue(token).header("alg","HS256").subject("owner@example.com").claim("role",role).build());
+        if (role.equals("ADMIN")) request.with(r -> { r.setRequestURI(r.getRequestURI().replace("/api/v1/partner/", "/api/v1/admin/")); return r; });
         return mvc.perform(request.header("Authorization","Bearer "+token));
     }
     RatePlanResponse response(){return new RatePlanResponse(41L,31L,11L,"Saver",false,new BigDecimal("-10.00"),"ACTIVE",null,null);}

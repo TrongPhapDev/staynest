@@ -6,7 +6,7 @@ import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.repository.query.parser.PartTree;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import vn.staynest.feature.user.User;
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,7 +18,7 @@ class RoomTypeMappingTest {
                 .applySetting("hibernate.hbm2ddl.auto", "none").build();
         try {
             var metadata = new MetadataSources(registry).addAnnotatedClass(RoomType.class).addAnnotatedClass(Property.class)
-                    .addAnnotatedClass(Partner.class).addAnnotatedClass(User.class).buildMetadata();
+                    .addAnnotatedClass(Partner.class).addAnnotatedClass(User.class).addAnnotatedClass(vn.staynest.feature.catalog.MediaAsset.class).addAnnotatedClass(vn.staynest.feature.catalog.PropertyImage.class).addAnnotatedClass(vn.staynest.feature.catalog.RoomImage.class).addAnnotatedClass(vn.staynest.feature.catalog.Amenity.class).addAnnotatedClass(vn.staynest.feature.promotion.Promotion.class).buildMetadata();
             var table = metadata.getEntityBinding(RoomType.class.getName()).getTable();
             assertEquals("room_types", table.getName());
             var columns = table.getColumns().stream().collect(java.util.stream.Collectors.toMap(c -> c.getName(), c -> c));

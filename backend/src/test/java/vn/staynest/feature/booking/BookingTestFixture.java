@@ -1,4 +1,5 @@
 package vn.staynest.feature.booking;
+import vn.staynest.feature.booking.dto.*;
 
 import java.math.BigDecimal;
 import java.time.*;
@@ -6,7 +7,7 @@ import java.util.List;
 import jakarta.validation.Validation;
 import vn.staynest.feature.booking.dto.CreateBookingRequest;
 import vn.staynest.feature.user.User;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import vn.staynest.feature.roomtype.RoomType;
 import vn.staynest.feature.rateplan.RatePlan;

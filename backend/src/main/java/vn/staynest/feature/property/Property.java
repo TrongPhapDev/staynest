@@ -1,25 +1,73 @@
 package vn.staynest.feature.property;
 
-import java.math.BigDecimal;
-import java.time.Instant;
+import jakarta.persistence.*;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import jakarta.persistence.*;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
+
+import java.math.BigDecimal;
+import java.time.Instant;
 
 @Entity
-@Table(name = "properties", indexes = {
-        @Index(name = "idx_properties_city_status", columnList = "city,status")
-})
+@Table(
+        name = "properties",
+        indexes = {@Index(name = "idx_properties_city_status", columnList = "city,status")})
 public class Property {
+    @OneToMany(mappedBy = "property", cascade = CascadeType.REMOVE)
+    private java.util.List<vn.staynest.feature.catalog.PropertyImage> galleryImages =
+            new java.util.ArrayList<>();
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "property_amenities",
+            joinColumns =
+                    @JoinColumn(
+                            name = "property_id",
+                            foreignKey = @ForeignKey(name = "fk_property_amenity_owner")),
+            inverseJoinColumns =
+                    @JoinColumn(
+                            name = "amenity_code",
+                            foreignKey = @ForeignKey(name = "fk_property_amenity_code")))
+    private java.util.Set<vn.staynest.feature.catalog.Amenity> amenities =
+            new java.util.LinkedHashSet<>();
+
+    public java.util.Set<vn.staynest.feature.catalog.Amenity> getAmenities() {
+        return amenities;
+    }
+
+    @Column(name = "primary_image_url", length = 500)
+    private String primaryImageUrl;
+
+    @Column(name = "primary_image_ai")
+    private Boolean primaryImageAi;
+
+    public String getPrimaryImageUrl() {
+        return primaryImageUrl;
+    }
+
+    public boolean isPrimaryImageAi() {
+        return Boolean.TRUE.equals(primaryImageAi);
+    }
+
+    public void setPrimaryImage(String url, boolean ai) {
+        primaryImageUrl = url;
+        primaryImageAi = ai;
+    }
+
     public enum PropertyType {
-        HOTEL, HOMESTAY, RESORT, VILLA
+        HOTEL,
+        HOMESTAY,
+        RESORT,
+        VILLA
     }
 
     public enum PropertyStatus {
-        PENDING, ACTIVE, INACTIVE, REJECTED
+        PENDING,
+        ACTIVE,
+        INACTIVE,
+        REJECTED
     }
 
     @Id
@@ -27,8 +75,11 @@ public class Property {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "partner_id", nullable = false, updatable = false, foreignKey = @ForeignKey(name = "fk_properties_partner"))
-
+    @JoinColumn(
+            name = "partner_id",
+            nullable = false,
+            updatable = false,
+            foreignKey = @ForeignKey(name = "fk_properties_partner"))
     private Partner partner;
 
     @Column(name = "name", nullable = false, length = 255)
@@ -65,7 +116,6 @@ public class Property {
     @Column(name = "moderation_note", length = 1000)
     private String moderationNote;
 
-                                                                       
     @Column(name = "ever_published")
     private Boolean everPublished;
 
@@ -83,9 +133,7 @@ public class Property {
     @Column(name = "updated_at")
     private Instant updatedAt;
 
-    public Property() {
-
-    }
+    public Property() {}
 
     @PrePersist
     protected void onCreate() {
@@ -216,5 +264,4 @@ public class Property {
     public void setLongitude(BigDecimal longitude) {
         this.longitude = longitude;
     }
-
 }

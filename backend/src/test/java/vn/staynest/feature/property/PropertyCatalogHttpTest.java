@@ -1,8 +1,8 @@
 package vn.staynest.feature.property;
 
-import vn.staynest.feature.property.web.PropertyAdminController;
-import vn.staynest.feature.property.web.PropertyCatalogController;
-import vn.staynest.feature.property.web.PropertyController;
+import vn.staynest.feature.property.admin.PropertyAdminController;
+import vn.staynest.feature.property.catalog.PropertyPublicController;
+import vn.staynest.feature.property.partner.PropertyPartnerController;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -28,11 +28,12 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({PropertyCatalogController.class, PropertyController.class, PropertyAdminController.class})
+@WebMvcTest({PropertyPublicController.class, PropertyPartnerController.class, PropertyAdminController.class})
 @Import({SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class})
 class PropertyCatalogHttpTest {
-    static final String URL = "/api/v1/properties";
+    static final String URL = "/api/v1/public/properties";
     @Autowired MockMvc mvc;
+    @MockitoBean PropertyLifecycleService lifecycleService;
     @MockitoBean PropertyCatalogService catalog;
     @MockitoBean PropertyService privateService;
     @MockitoBean PropertyAdminService admin;
@@ -116,15 +117,15 @@ class PropertyCatalogHttpTest {
     }
 
     @Test void privateMineAndAdminRemainProtectedForAnonymous() throws Exception {
-        mvc.perform(get(URL + "/mine")).andExpect(status().isUnauthorized());
-        mvc.perform(get(URL + "/mine/19")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/partner/properties/mine")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/partner/properties/mine/19")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/admin/properties")).andExpect(status().isUnauthorized());
         verifyNoInteractions(catalog, privateService, admin);
     }
 
     @Test void guestStillCannotReachMineOrAdmin() throws Exception {
-        asRole(get(URL + "/mine"), "GUEST").andExpect(status().isForbidden());
-        asRole(get(URL + "/mine/19"), "GUEST").andExpect(status().isForbidden());
+        asRole(get("/api/v1/partner/properties/mine"), "GUEST").andExpect(status().isForbidden());
+        asRole(get("/api/v1/partner/properties/mine/19"), "GUEST").andExpect(status().isForbidden());
         asRole(get("/api/v1/admin/properties"), "GUEST").andExpect(status().isForbidden());
         verifyNoInteractions(catalog, privateService, admin);
     }
@@ -133,15 +134,15 @@ class PropertyCatalogHttpTest {
         PropertyResponse privateDto = new PropertyResponse(19L, 7L, "StayNest", "HOMESTAY", null,
                 "Da Lat", "12 Example", null, null, null, "PENDING", null, null);
         when(privateService.getMineById(19L)).thenReturn(privateDto);
-        asRole(get(URL + "/mine/19"), "PARTNER").andExpect(status().isOk())
+        asRole(get("/api/v1/partner/properties/mine/19"), "PARTNER").andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.partnerId").value(7))
                 .andExpect(jsonPath("$.data.status").value("PENDING"));
         verifyNoInteractions(catalog, admin);
     }
 
     @Test void publicGetDoesNotMakePropertyPostPublic() throws Exception {
-        mvc.perform(post(URL)).andExpect(status().isUnauthorized());
-        asRole(post(URL), "GUEST").andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/partner/properties")).andExpect(status().isUnauthorized());
+        asRole(post("/api/v1/partner/properties"), "GUEST").andExpect(status().isForbidden());
         verifyNoInteractions(catalog, privateService, admin);
     }
 }

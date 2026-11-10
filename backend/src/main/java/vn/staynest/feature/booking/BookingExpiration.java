@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.*;
 import vn.staynest.exception.ResourceConflictException;
 import vn.staynest.feature.availability.*;
+import vn.staynest.feature.promotion.PromotionService;
 
 @Component
 public class BookingExpiration {
@@ -15,13 +16,15 @@ public class BookingExpiration {
     private final BookingRepository bookings;
     private final EntityManager em;
     private final Clock clock;
+    private final PromotionService promotions;
 
     public BookingExpiration(RoomAvailabilityRepository inventory, BookingRepository bookings, EntityManager em,
-            Clock clock) {
+            Clock clock, PromotionService promotions) {
         this.inventory = inventory;
         this.bookings = bookings;
         this.em = em;
         this.clock = clock;
+        this.promotions = promotions;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -57,11 +60,15 @@ public class BookingExpiration {
         if (!cancel && clock.instant().isBefore(root.getExpiresAt())) {
             return;
         }
+        var promotion = root.getPromotion() == null ? null : promotions.lockForReturn(root.getPromotion().getId());
         var stock = lockStock(root, lines);
 
         var now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         boolean changed = root.expireIfDue(now) || (cancel && root.cancelPending(now, reason));
         if (changed) {
+            if (promotion != null) {
+                promotion.release();
+            }
             release(root, lines, stock);
         }
     }

@@ -117,6 +117,49 @@ class BookingControllerIntegrationTest extends BookingModelMySqlIntegrationTest 
                 room.getId(), day, day.plusDays(3));
     }
 
+    @Test
+    void partnerPerformanceAndBookingFiltersUsePropertyAndVietnamDate() throws Exception {
+        var today = clock.instant().atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toLocalDate();
+        clock.time.set(today.atTime(0, 15).atZone(ZoneId.of("Asia/Ho_Chi_Minh")).toInstant());
+        open(5);
+        var order = create("partner-performance", 2);
+        var owner = users.findByEmail("owner@example.com").orElseThrow();
+        var partnerAuth = authentication(UsernamePasswordAuthenticationToken.authenticated(
+                owner.getEmail(), "test", List.of(new SimpleGrantedAuthority("ROLE_PARTNER"))));
+        String path = "/api/v1/partner/properties/" + property.getId() + "/performance";
+        mvc.perform(get(path).param("from", today.toString()).param("to", day.toString()).with(partnerAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.roomTypes").value(1))
+                .andExpect(jsonPath("$.data.statuses.PENDING").value(1))
+                .andExpect(jsonPath("$.data.sales").value(0))
+                .andExpect(jsonPath("$.data.days[0].bookings").value(1))
+                .andExpect(jsonPath("$.data.days[?(@.date == '" + day + "')].held").value(2));
+        mvc.perform(get(path).param("from", today.toString()).param("to", today.plusDays(90).toString()).with(partnerAuth))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get(path).param("from", today.toString()).param("to", today.toString())
+                        .with(authentication(UsernamePasswordAuthenticationToken.authenticated(
+                                actor.getEmail(), "test", List.of(new SimpleGrantedAuthority("ROLE_GUEST"))))))
+                .andExpect(status().isForbidden());
+        var other = user("other-performance@example.com", User.UserRole.PARTNER);
+        var otherPartner = new vn.staynest.feature.partneraccount.Partner();
+        otherPartner.setUserId(other.getId());
+        otherPartner.setCompanyName("Other performance partner");
+        otherPartner.setStatus(vn.staynest.feature.partneraccount.Partner.PartnerStatus.ACTIVE);
+        persist(otherPartner);
+        mvc.perform(get(path).param("from", today.toString()).param("to", today.toString())
+                        .with(authentication(UsernamePasswordAuthenticationToken.authenticated(
+                                other.getEmail(), "test", List.of(new SimpleGrantedAuthority("ROLE_PARTNER"))))))
+                .andExpect(status().isNotFound());
+        String bookings = "/api/v1/partner/bookings/property/" + property.getId();
+        mvc.perform(get(bookings).param("keyword", "Guest").param("arrival", day.toString()).with(partnerAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.meta.totalElements").value(1))
+                .andExpect(jsonPath("$.data.content[0].id").value(order.booking().id()));
+        mvc.perform(get(bookings).param("keyword", "%").with(partnerAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.meta.totalElements").value(0));
+    }
+
     String body(int q) {
         return "{\"propertyId\":" + property.getId() + ",\"roomTypeId\":" + room.getId() + ",\"ratePlanId\":"
                 + rate.getId() + ",\"quantity\":" + q + ",\"adults\":" + (q * 2) + ",\"children\":0,\"checkInDate\":\""
@@ -125,7 +168,7 @@ class BookingControllerIntegrationTest extends BookingModelMySqlIntegrationTest 
     }
 
     MockHttpServletRequestBuilder http(String key, int q) {
-        return post("/api/v1/bookings")
+        return post("/api/v1/guest/bookings")
                 .with(authentication(UsernamePasswordAuthenticationToken.authenticated(actor.getEmail(), "test",
                         List.of(new SimpleGrantedAuthority("ROLE_GUEST")))))
                 .contentType(MediaType.APPLICATION_JSON).header("Idempotency-Key", key).content(body(q));
@@ -154,9 +197,9 @@ class BookingControllerIntegrationTest extends BookingModelMySqlIntegrationTest 
     @Test
     void authenticationHeaderStrictBodyAndLockedActor() throws Exception {
         open(4);
-        mvc.perform(post("/api/v1/bookings").contentType(MediaType.APPLICATION_JSON).content(body(1)))
+        mvc.perform(post("/api/v1/guest/bookings").contentType(MediaType.APPLICATION_JSON).content(body(1)))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(post("/api/v1/bookings")
+        mvc.perform(post("/api/v1/guest/bookings")
                 .with(authentication(UsernamePasswordAuthenticationToken.authenticated(actor.getEmail(), "test",
                         List.of(new SimpleGrantedAuthority("ROLE_GUEST")))))
                 .contentType(MediaType.APPLICATION_JSON).content(body(1))).andExpect(status().isBadRequest());
@@ -205,14 +248,14 @@ class BookingControllerIntegrationTest extends BookingModelMySqlIntegrationTest 
     }
 
     @Test
-    void malformedBusinessPayloadCouponAndUnknownRoleAreRejected() throws Exception {
+    void malformedPayloadMissingCouponAndUnknownRoleAreRejected() throws Exception {
         open(2);
         mvc.perform(http("empty", 1).content("{}")).andExpect(status().isBadRequest());
         mvc.perform(http("past", 1).content(body(1).replace(day.toString(), day.minusYears(1).toString())
                 .replace(day.plusDays(3).toString(), day.minusYears(1).plusDays(3).toString())))
                 .andExpect(status().isBadRequest());
         mvc.perform(http("coupon", 1).content(body(1).replace("}", ",\"promotionCode\":\"SALE\"}")))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isNotFound());
         mvc.perform(http("rate-missing", 1)
                 .content(body(1).replace("\"ratePlanId\":" + rate.getId(), "\"ratePlanId\":" + Long.MAX_VALUE)))
                 .andExpect(status().isNotFound());

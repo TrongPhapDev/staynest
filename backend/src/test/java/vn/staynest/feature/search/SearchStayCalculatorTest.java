@@ -8,7 +8,7 @@ import org.junit.jupiter.api.*;
 import org.springframework.test.util.ReflectionTestUtils;
 import vn.staynest.feature.availability.RoomAvailability;
 import vn.staynest.feature.cancellationpolicy.CancellationPolicy;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import vn.staynest.feature.rateplan.RatePlan;
 import vn.staynest.feature.roomtype.RoomType;
@@ -35,7 +35,7 @@ class SearchStayCalculatorTest {
         var row=new RoomAvailability(); row.setRoomType(room); row.setStayDate(day.plusDays(offset));
         row.reviseCapacity(available,override==null ? null : new BigDecimal(override)); return row;
     }
-    StayQuote quote(List<RoomAvailability> calendar) { return calculator.evaluate(criteria(4,2,2,3),room,rate,calendar).orElseThrow(); }
+    SearchStayCalculator.StayQuote quote(List<RoomAvailability> calendar) { return calculator.evaluate(criteria(4,2,2,3),room,rate,calendar).orElseThrow(); }
     List<RoomAvailability> full() { return List.of(stock(0,5,null),stock(1,4,null),stock(2,3,null)); }
     @Test void pricesAllNightsAndQuantityWithDateOverrideAndModifier() {
         var result=quote(List.of(stock(0,5,null),stock(1,4,"600000"),stock(2,3,"400000")));

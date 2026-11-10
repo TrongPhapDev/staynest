@@ -10,7 +10,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.dto.PropertyResponse;
 import static org.junit.jupiter.api.Assertions.*;
 

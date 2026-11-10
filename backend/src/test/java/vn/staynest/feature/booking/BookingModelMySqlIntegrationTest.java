@@ -1,4 +1,5 @@
 package vn.staynest.feature.booking;
+import vn.staynest.feature.booking.dto.*;
 
 import java.math.BigDecimal;
 import java.time.*;
@@ -17,7 +18,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.staynest.feature.booking.dto.CreateBookingRequest;
 import vn.staynest.feature.user.*;
-import vn.staynest.feature.partner.*;
+import vn.staynest.feature.partneraccount.*;
 import vn.staynest.feature.property.*;
 import vn.staynest.feature.roomtype.*;
 import vn.staynest.feature.rateplan.*;
@@ -25,6 +26,7 @@ import vn.staynest.feature.cancellationpolicy.*;
 import vn.staynest.feature.availability.*;
 import static org.junit.jupiter.api.Assertions.*;
 
+@org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=create-drop", "spring.jpa.show-sql=false",
         "spring.sql.init.mode=never", "app.seed-data=false", "spring.jpa.open-in-view=false",
         "app.booking.expiry.enabled=false", "app.payment.refund.enabled=false" })
@@ -356,7 +358,7 @@ class BookingModelMySqlIntegrationTest {
 
     @Test
     void schemaHasNamedFksUniqueAndCaseSensitiveKeyColumn() {
-        assertEquals(8, jdbc.queryForObject(
+        assertEquals(9, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA=DATABASE() "
                         + "AND TABLE_NAME IN ('bookings','booking_details','booking_policy_snapshots') AND CONSTRAINT_TYPE='FOREIGN KEY'",
                 Integer.class));

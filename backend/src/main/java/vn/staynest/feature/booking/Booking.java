@@ -9,6 +9,9 @@ import org.hibernate.type.SqlTypes;
 import vn.staynest.feature.user.User;
 import vn.staynest.feature.property.Property;
 import vn.staynest.feature.payment.Payment;
+import vn.staynest.feature.promotion.Promotion;
+import vn.staynest.feature.booking.dto.BookingCommand;
+import vn.staynest.feature.booking.dto.BookingNightPrice;
 
 @Entity
 @Table(name = "bookings", uniqueConstraints = @UniqueConstraint(name = "uk_bookings_user_key", columnNames = {
@@ -77,6 +80,11 @@ public class Booking {
             @JoinColumn(name = "confirmed_payment_id", referencedColumnName = "id", insertable = false, updatable = false),
             @JoinColumn(name = "id", referencedColumnName = "booking_id", insertable = false, updatable = false) }, foreignKey = @ForeignKey(name = "fk_bookings_confirmed_payment"))
     private Payment confirmedPayment;
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "promotion_id", nullable = true, updatable = false, foreignKey = @ForeignKey(name = "fk_bookings_promotion"))
+    private Promotion promotion;
+    @Column(name = "promotion_code", updatable = false, length = 50)
+    private String promotionCode;
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
     @Column(name = "cancel_reason", length = 255)
@@ -155,10 +163,24 @@ public class Booking {
         return true;
     }
 
-       
-                                                                         
-                             
-       
+    void applyPromotion(Promotion promotion, BigDecimal discount) {
+        this.promotion = promotion;
+        this.promotionCode = promotion.getCode();
+        this.discountAmount = BookingNightPrice.money(discount);
+        this.totalPrice = this.originalPrice.subtract(this.discountAmount);
+        if (totalPrice.signum() == 0) {
+            status = BookingStatus.CONFIRMED;
+            expiresAt = null;
+        }
+    }
+
+    public Promotion getPromotion() {
+        return promotion;
+    }
+
+    public String getPromotionCode() {
+        return promotionCode;
+    }
     public void confirmPaid(Payment payment, Instant now) {
         if (status != BookingStatus.PENDING || expiresAt == null || !now.isBefore(expiresAt)
                 || confirmedPaymentId != null || payment == null || payment.getId() == null || id == null

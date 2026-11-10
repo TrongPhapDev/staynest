@@ -9,16 +9,16 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import vn.staynest.exception.*;
 import vn.staynest.feature.property.*;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class RoomTypeCatalogTest {
-    RoomTypeRepository rooms; PropertyRepository properties; RoomTypeCatalogServiceImpl service;
+    RoomTypeRepository rooms; PropertyRepository properties; RoomTypeCatalogService service;
     Property property; RoomType room;
     @BeforeEach void setup() {
         rooms=mock(RoomTypeRepository.class); properties=mock(PropertyRepository.class);
-        service=new RoomTypeCatalogServiceImpl(rooms,properties);
+        service=new RoomTypeCatalogService(rooms,properties);
         property=new Property(); property.setId(19L);
         room=new RoomType(); room.setId(31L); room.setProperty(property); room.setName("Double");
         room.setMaxAdults(2); room.setBasePrice(new BigDecimal("500000")); room.setStatus(RoomType.RoomStatus.ACTIVE);
@@ -64,7 +64,7 @@ class RoomTypeCatalogTest {
         assertThrows(InvalidRequestException.class,()->service.list(19L,0,51)); verifyNoInteractions(rooms,properties);
     }
     @Test void publicDtoHasOnlyCatalogFields() {
-        assertEquals(java.util.Set.of("id","propertyId","name","description","maxAdults","maxChildren","basePrice"),
+        assertEquals(java.util.Set.of("id","propertyId","name","description","maxAdults","maxChildren","basePrice","primaryImageUrl","primaryImageAi"),
                 java.util.Arrays.stream(vn.staynest.feature.roomtype.dto.RoomTypePublicResponse.class.getRecordComponents())
                         .map(java.lang.reflect.RecordComponent::getName).collect(java.util.stream.Collectors.toSet()));
     }

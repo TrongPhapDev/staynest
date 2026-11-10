@@ -8,9 +8,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 
 import jakarta.persistence.LockModeType;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 
 public interface PropertyRepository extends JpaRepository<Property, Long> {
+    boolean existsByPrimaryImageUrl(String url);
+
         Page<Property> findAllByPartner_Id(Long partnerId, Pageable pageable);
 
         Optional<Property> findByIdAndPartner_Id(Long id, Long partnerId);

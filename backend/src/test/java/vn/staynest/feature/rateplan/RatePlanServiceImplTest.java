@@ -12,7 +12,7 @@ import org.springframework.data.domain.*;
 import org.springframework.security.access.AccessDeniedException;
 import vn.staynest.exception.*;
 import vn.staynest.feature.cancellationpolicy.*;
-import vn.staynest.feature.partner.*;
+import vn.staynest.feature.partneraccount.*;
 import vn.staynest.feature.property.*;
 import vn.staynest.feature.roomtype.*;
 import vn.staynest.feature.user.*;
@@ -25,14 +25,14 @@ class RatePlanServiceImplTest {
     static final jakarta.validation.ValidatorFactory FACTORY=Validation.buildDefaultValidatorFactory();
     RatePlanRepository plans; RoomTypeRepository rooms; PropertyRepository properties;
     PartnerRepository partners; CancellationPolicyRepository policies; UserRepository users;
-    SecurityUtil security; EntityManager em; RatePlanServiceImpl service;
+    SecurityUtil security; EntityManager em; RatePlanService service;
     User actor; Partner partner; Property property; RoomType room; CancellationPolicy policy;
     @AfterAll static void closeValidation(){FACTORY.close();}
     @BeforeEach void setup(){
         plans=mock(RatePlanRepository.class);rooms=mock(RoomTypeRepository.class);properties=mock(PropertyRepository.class);
         partners=mock(PartnerRepository.class);policies=mock(CancellationPolicyRepository.class);users=mock(UserRepository.class);
         security=mock(SecurityUtil.class);em=mock(EntityManager.class);
-        service=new RatePlanServiceImpl(plans,rooms,properties,partners,policies,users,security,em,FACTORY.getValidator());
+        service=new RatePlanService(plans,rooms,properties,partners,policies,users,security,em,FACTORY.getValidator());
         actor=new User();actor.setId(2L);actor.setRole(User.UserRole.PARTNER);actor.setStatus(User.UserStatus.ACTIVE);
         partner=new Partner();partner.setId(7L);partner.setUserId(2L);partner.setStatus(Partner.PartnerStatus.ACTIVE);
         property=new Property();property.setId(19L);property.setPartner(partner);property.setStatus(Property.PropertyStatus.PENDING);

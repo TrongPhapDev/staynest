@@ -1,6 +1,6 @@
 package vn.staynest.feature.availability;
 
-import vn.staynest.feature.availability.web.AvailabilityController;
+import vn.staynest.feature.availability.partner.AvailabilityPartnerController;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -24,10 +24,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(AvailabilityController.class)
+@WebMvcTest(AvailabilityPartnerController.class)
 @Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
 class AvailabilityHttpTest {
-    static final String URL = "/api/v1/availability";
+    static final String URL = "/api/v1/partner/availability";
     static final String FORM = """
             {"roomTypeId":31,"stayDate":"2026-10-27","totalRooms":10,"priceOverride":null,"expectedVersion":null}
             """;
@@ -44,6 +44,7 @@ class AvailabilityHttpTest {
         String token = "inventory-" + role;
         when(decoder.decode(token)).thenReturn(Jwt.withTokenValue(token).header("alg", "HS256")
                 .subject("owner@example.com").claim("role", role).build());
+        if (role.equals("ADMIN")) request.with(r -> { r.setRequestURI(r.getRequestURI().replace("/api/v1/partner/", "/api/v1/admin/")); return r; });
         return mvc.perform(request.header("Authorization", "Bearer " + token));
     }
 

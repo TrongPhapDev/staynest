@@ -1,6 +1,6 @@
 package vn.staynest.feature.property;
 
-import vn.staynest.feature.property.web.PropertyController;
+import vn.staynest.feature.property.partner.PropertyPartnerController;
 
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
@@ -30,14 +30,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
                                                                                            
-@WebMvcTest(PropertyController.class)
+@WebMvcTest(PropertyPartnerController.class)
 @Import({SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class})
 class PropertyControllerHttpTest {
-    static final String URL = "/api/v1/properties";
+    static final String URL = "/api/v1/partner/properties";
     static final String BODY = """
         {"name":"StayNest","propertyType":"VILLA","city":"Da Lat","address":"12 Example"}
         """;
     @Autowired MockMvc mvc;
+    @MockitoBean PropertyLifecycleService lifecycleService;
     @MockitoBean PropertyService service;
     @MockitoBean JwtDecoder decoder;
     @MockitoBean AuthenticationManager authenticationManager;
@@ -50,6 +51,7 @@ class PropertyControllerHttpTest {
         String token = "property-" + role;
         when(decoder.decode(token)).thenReturn(Jwt.withTokenValue(token).header("alg", "HS256")
             .subject("actor@example.com").claim("role", role).build());
+        if (role.equals("ADMIN")) request.with(r -> { r.setRequestURI(r.getRequestURI().replace("/api/v1/partner/properties", "/api/v1/admin/properties")); return r; });
         return mvc.perform(request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token));
     }
 

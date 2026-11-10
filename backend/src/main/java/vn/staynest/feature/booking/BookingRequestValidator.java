@@ -1,21 +1,25 @@
 package vn.staynest.feature.booking;
 
+import jakarta.validation.Validator;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.time.*;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Locale;
-import jakarta.validation.Validator;
 import org.springframework.stereotype.Component;
 import vn.staynest.exception.InvalidRequestException;
+import vn.staynest.feature.booking.dto.BookingCommand;
 import vn.staynest.feature.booking.dto.CreateBookingRequest;
 
 @Component
-public class BookingRequestValidator {
-    static final ZoneId STAY_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
+class BookingRequestValidator {
+    public static final ZoneId STAY_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private final Validator validator;
     private final Clock clock;
 
@@ -59,7 +63,7 @@ public class BookingRequestValidator {
         return new BookingCommand(request, checkInAt, checkOutAt, key, hash(request));
     }
 
-    static void validateStay(LocalDate in, LocalDate out, Instant now) {
+    public static void validateStay(LocalDate in, LocalDate out, Instant now) {
         LocalDate today = now.atZone(STAY_ZONE).toLocalDate();
         long nights = ChronoUnit.DAYS.between(in, out);
         if (in.isBefore(today) || in.isAfter(today.plusDays(365)) || nights < 1 || nights > 30

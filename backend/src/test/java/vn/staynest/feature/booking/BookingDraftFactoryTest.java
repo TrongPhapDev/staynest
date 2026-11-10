@@ -1,4 +1,5 @@
 package vn.staynest.feature.booking;
+import vn.staynest.feature.booking.dto.*;
 
 import java.math.BigDecimal;
 import java.time.*;
@@ -6,7 +7,7 @@ import java.util.List;
 import org.junit.jupiter.api.*;
 import vn.staynest.exception.InvalidRequestException;
 import vn.staynest.feature.property.Property;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.roomtype.RoomType;
 import vn.staynest.feature.rateplan.RatePlan;
 import vn.staynest.feature.cancellationpolicy.CancellationPolicy;
@@ -117,10 +118,11 @@ class BookingDraftFactoryTest {
     }
 
     @Test
-    void couponIsRejectedUntilPromotionTransactionExists() {
+    void draftLeavesCouponPricingToLockedPromotionTransaction() {
         var command = f.validator.validate(f.request(f.in, f.in.plusDays(3), 2, 4, 2, "SALE"), "key");
-        assertThrows(InvalidRequestException.class,
-                () -> f.factory.create(f.user, f.property, f.room, f.rate, command, f.nights(), f.now));
+        var draft = f.factory.create(f.user,f.property,f.room,f.rate,command,f.nights(),f.now);
+        assertEquals(BigDecimal.ZERO,draft.booking().getDiscountAmount());
+        assertEquals(draft.booking().getOriginalPrice(),draft.booking().getTotalPrice());
     }
 
     @Test

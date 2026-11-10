@@ -1,7 +1,7 @@
 package vn.staynest.feature.roomtype;
 
-import vn.staynest.feature.roomtype.web.RoomTypeCatalogController;
-import vn.staynest.feature.roomtype.web.RoomTypeController;
+import vn.staynest.feature.roomtype.catalog.RoomTypePublicController;
+import vn.staynest.feature.roomtype.partner.RoomTypePartnerController;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -26,10 +26,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({RoomTypeController.class,RoomTypeCatalogController.class})
+@WebMvcTest({RoomTypePartnerController.class, RoomTypePublicController.class})
 @Import({SecurityConfig.class,GlobalExceptionHandler.class,UploadProperties.class})
 class RoomTypeCatalogManagementHttpTest {
-    static final String URL="/api/v1/room-types";
+    static final String URL="/api/v1/public/room-types";
     static final String FORM="""
         {"name":"Double","description":null,"maxAdults":2,"maxChildren":0,"basePrice":500000,"status":"INACTIVE"}
         """;
@@ -42,6 +42,7 @@ class RoomTypeCatalogManagementHttpTest {
         String token="room-manage-"+role;
         when(decoder.decode(token)).thenReturn(Jwt.withTokenValue(token).header("alg","HS256")
                 .subject("owner@example.com").claim("role",role).build());
+        if (role.equals("ADMIN")) request.with(r -> { r.setRequestURI(r.getRequestURI().replace("/api/v1/partner/", "/api/v1/admin/")); return r; });
         return mvc.perform(request.header("Authorization","Bearer "+token));
     }
     RoomTypePublicResponse publicRoom() { return new RoomTypePublicResponse(31L,19L,"Double",null,2,0,new BigDecimal("500000")); }
@@ -80,47 +81,47 @@ class RoomTypeCatalogManagementHttpTest {
         mvc.perform(get(URL+"/999999999999999999999999")).andExpect(status().isBadRequest());
     }
     @Test void mineDoesNotMatchPublicDetailOrBecomePublic()throws Exception {
-        mvc.perform(get(URL+"/mine").param("propertyId","19")).andExpect(status().isUnauthorized());
-        asRole(get(URL+"/mine").param("propertyId","19"),"GUEST").andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/partner/room-types/mine").param("propertyId","19")).andExpect(status().isUnauthorized());
+        asRole(get("/api/v1/partner/room-types/mine").param("propertyId","19"),"GUEST").andExpect(status().isForbidden());
         verifyNoInteractions(catalog,service);
     }
     @Test void ownerPatchDeserializesFullEditableForm()throws Exception {
         var expected=new UpdateRoomTypeRequest("Double",null,2,0,new BigDecimal("500000"),RoomType.RoomStatus.INACTIVE);
         when(service.update(31L,expected)).thenReturn(new RoomTypeResponse(31L,19L,"Double",null,2,0,
                 new BigDecimal("500000"),"INACTIVE",null,null));
-        asRole(patch(URL+"/31").contentType(MediaType.APPLICATION_JSON).content(FORM),"PARTNER")
+        asRole(patch("/api/v1/partner/room-types"+"/31").contentType(MediaType.APPLICATION_JSON).content(FORM),"PARTNER")
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.status").value("INACTIVE"));
         verify(service).update(31L,expected);
     }
     @Test void adminCanPatchAndDelete()throws Exception {
-        asRole(patch(URL+"/31").contentType(MediaType.APPLICATION_JSON).content(FORM),"ADMIN").andExpect(status().isOk());
-        asRole(delete(URL+"/31"),"ADMIN").andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        asRole(patch("/api/v1/partner/room-types"+"/31").contentType(MediaType.APPLICATION_JSON).content(FORM),"ADMIN").andExpect(status().isOk());
+        asRole(delete("/api/v1/partner/room-types"+"/31"),"ADMIN").andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
         verify(service).delete(31L);
     }
     @Test void anonymousAndGuestCannotMutate()throws Exception {
-        mvc.perform(patch(URL+"/31").contentType(MediaType.APPLICATION_JSON).content(FORM)).andExpect(status().isUnauthorized());
-        mvc.perform(delete(URL+"/31")).andExpect(status().isUnauthorized());
-        asRole(patch(URL+"/31").contentType(MediaType.APPLICATION_JSON).content("{"),"GUEST").andExpect(status().isForbidden());
-        asRole(delete(URL+"/31"),"GUEST").andExpect(status().isForbidden()); verifyNoInteractions(service);
+        mvc.perform(patch("/api/v1/partner/room-types"+"/31").contentType(MediaType.APPLICATION_JSON).content(FORM)).andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/v1/partner/room-types"+"/31")).andExpect(status().isUnauthorized());
+        asRole(patch("/api/v1/partner/room-types"+"/31").contentType(MediaType.APPLICATION_JSON).content("{"),"GUEST").andExpect(status().isForbidden());
+        asRole(delete("/api/v1/partner/room-types"+"/31"),"GUEST").andExpect(status().isForbidden()); verifyNoInteractions(service);
     }
     @Test void invalidFormsAre400BeforeService()throws Exception {
         for(String invalid:List.of("{","{}",FORM.replace("Double"," "),FORM.replace("500000","0.5"),
                 FORM.replace("\"maxAdults\":2","\"maxAdults\":0"),FORM.replace("INACTIVE","PENDING"))) {
-            asRole(patch(URL+"/31").contentType(MediaType.APPLICATION_JSON).content(invalid),"PARTNER")
+            asRole(patch("/api/v1/partner/room-types"+"/31").contentType(MediaType.APPLICATION_JSON).content(invalid),"PARTNER")
                     .andExpect(status().isBadRequest());
         }
         verifyNoInteractions(service);
     }
     @Test void missingOrOtherOwnerIs404()throws Exception {
         doThrow(new ResourceNotFoundException("Không tìm thấy loại phòng")).when(service).delete(31L);
-        asRole(delete(URL+"/31"),"PARTNER").andExpect(status().isNotFound());
+        asRole(delete("/api/v1/partner/room-types"+"/31"),"PARTNER").andExpect(status().isNotFound());
     }
     @Test void referenceConflictIs409WithoutSqlCause()throws Exception {
         doThrow(new ResourceConflictException("Đang được tham chiếu",new RuntimeException("secret SQL"))).when(service).delete(31L);
-        asRole(delete(URL+"/31"),"PARTNER").andExpect(status().isConflict())
+        asRole(delete("/api/v1/partner/room-types"+"/31"),"PARTNER").andExpect(status().isConflict())
                 .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("secret SQL"))));
     }
     @Test void malformedMutationIdIs400()throws Exception {
-        asRole(delete(URL+"/not-number"),"PARTNER").andExpect(status().isBadRequest()); verifyNoInteractions(service);
+        asRole(delete("/api/v1/partner/room-types"+"/not-number"),"PARTNER").andExpect(status().isBadRequest()); verifyNoInteractions(service);
     }
 }

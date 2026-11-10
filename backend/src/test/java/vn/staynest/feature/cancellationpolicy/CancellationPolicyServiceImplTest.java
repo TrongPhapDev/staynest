@@ -23,7 +23,7 @@ class CancellationPolicyServiceImplTest {
     UserRepository users;
     SecurityUtil security;
     EntityManager em;
-    CancellationPolicyServiceImpl service;
+    CancellationPolicyService service;
     User admin;
     CancellationPolicy policy;
 
@@ -38,7 +38,7 @@ class CancellationPolicyServiceImplTest {
         users = mock(UserRepository.class);
         security = mock(SecurityUtil.class);
         em = mock(EntityManager.class);
-        service = new CancellationPolicyServiceImpl(policies, users, security, em, FACTORY.getValidator());
+        service = new CancellationPolicyService(policies, users, security, em, FACTORY.getValidator());
         admin = new User();
         admin.setId(1L);
         admin.setRole(User.UserRole.ADMIN);
@@ -149,7 +149,7 @@ class CancellationPolicyServiceImplTest {
         order.verify(em).refresh(policy);
         order.verify(policies).delete(policy);
         order.verify(policies).flush();
-        verify(users, never()).delete(any());
+        verify(users, never()).delete(any(vn.staynest.feature.user.User.class));
     }
 
     @Test

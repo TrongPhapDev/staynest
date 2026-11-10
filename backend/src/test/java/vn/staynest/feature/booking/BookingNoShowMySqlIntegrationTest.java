@@ -9,7 +9,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import vn.staynest.feature.payment.Payment;
 import vn.staynest.feature.user.User;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import vn.staynest.feature.rateplan.RatePlan;
 import vn.staynest.exception.ResourceConflictException;
@@ -20,12 +20,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @AutoConfigureMockMvc
 @Import({ BookingControllerIntegrationTest.ClockConfig.class, vn.staynest.support.JdbcTestHooks.class,
-        PaymentInitiationMySqlIntegrationTest.GatewayConfig.class, PaymentResultMySqlIntegrationTest.EventConfig.class,
-        RefundMySqlIntegrationTest.RefundConfig.class })
+        PaymentInitiationMySqlIntegrationTest.GatewayConfig.class, PaymentResultMySqlIntegrationTest.EventConfig.class })
 @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "STAYNEST_MYSQL_TEST_URL", matches = ".+")
 class BookingNoShowMySqlIntegrationTest extends BookingCompleteMySqlIntegrationTest {
     org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder noShow(User user, Long id) {
-        return post("/api/v1/bookings/" + id + "/no-show")
+        return post("/api/v1/" + (user.getRole() == User.UserRole.ADMIN ? "admin" : "partner") + "/bookings/" + id + "/no-show")
                 .with(authentication(UsernamePasswordAuthenticationToken.authenticated(user.getEmail(), "test",
                         List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())))));
     }
@@ -49,7 +48,7 @@ class BookingNoShowMySqlIntegrationTest extends BookingCompleteMySqlIntegrationT
         heldOnce();
         assertEquals(Booking.BookingStatus.NO_SHOW, history(actor, id, 0, 10).bookingStatus());
         assertTrue(gateway.calls.isEmpty());
-        assertTrue(refundGateway.calls.isEmpty());
+
     }
 
     @Test
@@ -86,7 +85,7 @@ class BookingNoShowMySqlIntegrationTest extends BookingCompleteMySqlIntegrationT
         var wrong = namedUser("wrong-noshow@example.com", User.UserRole.PARTNER);
         mvc.perform(noShow(wrong, id)).andExpect(status().isNotFound());
         tx.executeWithoutResult(s -> em.find(User.class, actor.getId()).setRole(User.UserRole.PARTNER));
-        mvc.perform(post("/api/v1/bookings/" + id + "/no-show").with(authentication(UsernamePasswordAuthenticationToken
+        mvc.perform(post("/api/v1/partner/bookings/" + id + "/no-show").with(authentication(UsernamePasswordAuthenticationToken
                 .authenticated(actor.getEmail(), "test", List.of(new SimpleGrantedAuthority("ROLE_PARTNER"))))))
                 .andExpect(status().isNotFound());
         assertEquals(Booking.BookingStatus.CONFIRMED, state(id));
@@ -99,7 +98,7 @@ class BookingNoShowMySqlIntegrationTest extends BookingCompleteMySqlIntegrationT
         var owner = owner();
         tx.executeWithoutResult(s -> em.find(User.class, owner.getId()).setStatus(User.UserStatus.LOCKED));
         mvc.perform(noShow(owner, id)).andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/bookings/" + id + "/no-show").with(authentication(UsernamePasswordAuthenticationToken
+        mvc.perform(post("/api/v1/admin/bookings/" + id + "/no-show").with(authentication(UsernamePasswordAuthenticationToken
                 .authenticated(actor.getEmail(), "test", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))))))
                 .andExpect(status().isForbidden());
         tx.executeWithoutResult(s -> {

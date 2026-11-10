@@ -1,8 +1,7 @@
 package vn.staynest.feature.cancellationpolicy;
 
-import vn.staynest.feature.cancellationpolicy.web.CancellationPolicyAdminController;
-import vn.staynest.feature.cancellationpolicy.web.CancellationPolicyCatalogController;
-import vn.staynest.feature.cancellationpolicy.web.CancellationPolicyController;
+import vn.staynest.feature.cancellationpolicy.admin.CancellationPolicyAdminController;
+import vn.staynest.feature.cancellationpolicy.catalog.CancellationPolicyPublicController;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -27,11 +26,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({ CancellationPolicyController.class, CancellationPolicyAdminController.class,
-        CancellationPolicyCatalogController.class })
+@WebMvcTest({ CancellationPolicyAdminController.class, CancellationPolicyPublicController.class })
 @Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
 class CancellationPolicyHttpTest {
-    static final String URL = "/api/v1/cancellation-policies", ADMIN = "/api/v1/admin/cancellation-policies";
+    static final String URL = "/api/v1/public/cancellation-policies", ADMIN = "/api/v1/admin/cancellation-policies";
     static final String FORM = """
             {"name":"Flexible","freeCancelBeforeHours":24,"penaltyPercent":50,"status":"ACTIVE"}
             """;
@@ -94,9 +92,9 @@ class CancellationPolicyHttpTest {
                 CancellationPolicy.PolicyStatus.ACTIVE);
         when(service.create(create)).thenReturn(adminPolicy());
         when(service.update(11L, update)).thenReturn(adminPolicy());
-        asRole(post(URL).contentType(MediaType.APPLICATION_JSON).content(FORM), "ADMIN").andExpect(status().isCreated())
+        asRole(post(ADMIN).contentType(MediaType.APPLICATION_JSON).content(FORM), "ADMIN").andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"));
-        asRole(patch(URL + "/11").contentType(MediaType.APPLICATION_JSON).content(FORM), "ADMIN")
+        asRole(patch(ADMIN + "/11").contentType(MediaType.APPLICATION_JSON).content(FORM), "ADMIN")
                 .andExpect(status().isOk());
         verify(service).create(create);
         verify(service).update(11L, update);
@@ -120,18 +118,18 @@ class CancellationPolicyHttpTest {
 
     @Test
     void deleteReturns200AndNullData() throws Exception {
-        asRole(delete(URL + "/11"), "ADMIN").andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
+        asRole(delete(ADMIN + "/11"), "ADMIN").andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
         verify(service).delete(11L);
     }
 
     @Test
     void anonymousCannotMutateOrReadAdminList() throws Exception {
         mvc.perform(get(ADMIN)).andExpect(status().isUnauthorized());
-        mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(FORM))
+        mvc.perform(post(ADMIN).contentType(MediaType.APPLICATION_JSON).content(FORM))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(patch(URL + "/11").contentType(MediaType.APPLICATION_JSON).content(FORM))
+        mvc.perform(patch(ADMIN + "/11").contentType(MediaType.APPLICATION_JSON).content(FORM))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(delete(URL + "/11")).andExpect(status().isUnauthorized());
+        mvc.perform(delete(ADMIN + "/11")).andExpect(status().isUnauthorized());
         verifyNoInteractions(service);
     }
 
@@ -139,11 +137,11 @@ class CancellationPolicyHttpTest {
     void partnerAndGuestAreForbiddenBeforeParsingPayload() throws Exception {
         for (String role : List.of("PARTNER", "GUEST")) {
             asRole(get(ADMIN), role).andExpect(status().isForbidden());
-            asRole(post(URL).contentType(MediaType.APPLICATION_JSON).content("{"), role)
+            asRole(post(ADMIN).contentType(MediaType.APPLICATION_JSON).content("{"), role)
                     .andExpect(status().isForbidden());
-            asRole(patch(URL + "/11").contentType(MediaType.APPLICATION_JSON).content("{"), role)
+            asRole(patch(ADMIN + "/11").contentType(MediaType.APPLICATION_JSON).content("{"), role)
                     .andExpect(status().isForbidden());
-            asRole(delete(URL + "/11"), role).andExpect(status().isForbidden());
+            asRole(delete(ADMIN + "/11"), role).andExpect(status().isForbidden());
         }
         verifyNoInteractions(service);
     }
@@ -154,9 +152,9 @@ class CancellationPolicyHttpTest {
                 FORM.replace(":24", ":-1"), FORM.replace(":50", ":100.01"), FORM.replace(":50", ":-0.01"),
                 FORM.replace(":50", ":12.345"), FORM.replace("ACTIVE", "PENDING"),
                 FORM.replace("\"freeCancelBeforeHours\":24,", ""))) {
-            asRole(post(URL).contentType(MediaType.APPLICATION_JSON).content(bad), "ADMIN")
+            asRole(post(ADMIN).contentType(MediaType.APPLICATION_JSON).content(bad), "ADMIN")
                     .andExpect(status().isBadRequest());
-            asRole(patch(URL + "/11").contentType(MediaType.APPLICATION_JSON).content(bad), "ADMIN")
+            asRole(patch(ADMIN + "/11").contentType(MediaType.APPLICATION_JSON).content(bad), "ADMIN")
                     .andExpect(status().isBadRequest());
         }
         verifyNoInteractions(service);
@@ -180,7 +178,7 @@ class CancellationPolicyHttpTest {
     void deleteFkConflictIs409WithoutCause() throws Exception {
         doThrow(new ResourceConflictException("Đang được tham chiếu", new RuntimeException("secret SQL"))).when(service)
                 .delete(11L);
-        asRole(delete(URL + "/11"), "ADMIN").andExpect(status().isConflict())
+        asRole(delete(ADMIN + "/11"), "ADMIN").andExpect(status().isConflict())
                 .andExpect(content()
                         .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("secret SQL"))));
     }
@@ -188,9 +186,9 @@ class CancellationPolicyHttpTest {
     @Test
     void missingPolicyAndInvalidIdMapCorrectly() throws Exception {
         doThrow(new ResourceNotFoundException("Không tìm thấy chính sách hủy")).when(service).delete(11L);
-        asRole(delete(URL + "/11"), "ADMIN").andExpect(status().isNotFound());
+        asRole(delete(ADMIN + "/11"), "ADMIN").andExpect(status().isNotFound());
         when(catalog.getById(0L)).thenThrow(new InvalidRequestException("id phải dương"));
         mvc.perform(get(URL + "/0")).andExpect(status().isBadRequest());
-        asRole(delete(URL + "/abc"), "ADMIN").andExpect(status().isBadRequest());
+        asRole(delete(ADMIN + "/abc"), "ADMIN").andExpect(status().isBadRequest());
     }
 }

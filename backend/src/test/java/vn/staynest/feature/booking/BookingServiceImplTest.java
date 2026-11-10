@@ -1,4 +1,5 @@
 package vn.staynest.feature.booking;
+import vn.staynest.feature.booking.dto.*;
 
 import org.junit.jupiter.api.*;
 import org.springframework.dao.*;
@@ -9,13 +10,13 @@ import static org.junit.jupiter.api.Assertions.*;
 class BookingServiceImplTest {
     BookingTestFixture f;
     BookingTransactions transactions;
-    BookingServiceImpl service;
+    BookingService service;
 
     @BeforeEach
     void setup() {
         f = new BookingTestFixture();
         transactions = mock(BookingTransactions.class);
-        service = new BookingServiceImpl(f.validator, transactions);
+        service = new BookingService(f.validator, transactions);
     }
 
     @AfterEach
@@ -64,10 +65,8 @@ class BookingServiceImplTest {
     }
 
     @Test
-    void couponAndBadKeyNeverStartTransaction() {
+    void badKeyNeverStartsTransaction() {
         assertThrows(InvalidRequestException.class, () -> service.create(f.request(), " "));
-        assertThrows(InvalidRequestException.class,
-                () -> service.create(f.request(f.in, f.in.plusDays(3), 2, 4, 2, "SALE"), "key"));
         verifyNoInteractions(transactions);
     }
 

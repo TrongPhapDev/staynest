@@ -1,7 +1,7 @@
 package vn.staynest.feature.payment;
 
 import vn.staynest.feature.payment.gateway.PaymentGateway;
-import vn.staynest.feature.payment.gateway.RefundGateway;
+
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -189,34 +189,6 @@ public class Payment {
 
     public Booking getBooking() {
         return booking;
-    }
-
-    void beginRefundRetry() {
-        if (paymentStatus == PaymentStatus.REFUND_FAILED) {
-            paymentStatus = PaymentStatus.REFUND_PENDING;
-        }
-    }
-
-    void recordRefundOutcome(RefundGateway.Outcome outcome, Instant now) {
-        if (paymentStatus == PaymentStatus.REFUNDED) {
-            return;
-        }
-        if (outcome == RefundGateway.Outcome.CONFIRMED) {
-            paymentStatus = PaymentStatus.REFUNDED;
-            refundedAt = now;
-            refundNextAttemptAt = null;
-        } else if (outcome == RefundGateway.Outcome.REJECTED) {
-            paymentStatus = PaymentStatus.REFUND_FAILED;
-            refundNextAttemptAt = null;
-        }
-
-    }
-
-    void scheduleRefundAttempt(Instant now, RefundBackoff backoff) {
-        if (refundDispatchAttempts < Integer.MAX_VALUE) {
-            refundDispatchAttempts++;
-        }
-        refundNextAttemptAt = backoff.next(now, refundDispatchAttempts);
     }
 
     public int getRefundDispatchAttempts() {

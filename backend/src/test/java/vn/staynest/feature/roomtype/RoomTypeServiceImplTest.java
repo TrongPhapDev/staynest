@@ -12,7 +12,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import vn.staynest.exception.*;
-import vn.staynest.feature.partner.*;
+import vn.staynest.feature.partneraccount.*;
 import vn.staynest.feature.property.*;
 import vn.staynest.feature.roomtype.dto.CreateRoomTypeRequest;
 import vn.staynest.feature.user.*;
@@ -28,7 +28,7 @@ class RoomTypeServiceImplTest {
     UserRepository users;
     SecurityUtil security;
     EntityManager em;
-    RoomTypeServiceImpl service;
+    RoomTypeService service;
     User actor;
     Partner partner;
     Property property;
@@ -38,7 +38,7 @@ class RoomTypeServiceImplTest {
         rooms = mock(RoomTypeRepository.class); properties = mock(PropertyRepository.class);
         partners = mock(PartnerRepository.class); users = mock(UserRepository.class);
         security = mock(SecurityUtil.class); em = mock(EntityManager.class);
-        service = new RoomTypeServiceImpl(rooms, properties, partners, users, security, em, FACTORY.getValidator());
+        service = new RoomTypeService(rooms, properties, partners, users, security, em, FACTORY.getValidator());
         actor = new User(); actor.setId(2L); actor.setRole(User.UserRole.PARTNER); actor.setStatus(User.UserStatus.ACTIVE);
         partner = new Partner(); partner.setId(7L); partner.setUserId(2L); partner.setStatus(Partner.PartnerStatus.ACTIVE);
         property = new Property(); property.setId(19L); property.setPartner(partner); property.setStatus(Property.PropertyStatus.PENDING);

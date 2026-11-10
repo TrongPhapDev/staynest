@@ -1,6 +1,7 @@
 package vn.staynest.feature.payment.web;
 
 import jakarta.servlet.http.HttpServletRequest;
+import vn.staynest.security.ApiPaths;
 import java.util.Map;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.web.bind.annotation.*;
@@ -21,7 +22,7 @@ public class VnpayCallbackController {
         this.payments = payments;
     }
 
-    @GetMapping("/api/v1/payments/callback/vnpay")
+    @GetMapping(ApiPaths.VNPAY_IPN)
     public Map<String, String> ipn(HttpServletRequest request) {
         VerifiedPaymentResult verified;
         try {

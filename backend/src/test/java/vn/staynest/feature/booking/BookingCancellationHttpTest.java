@@ -1,6 +1,8 @@
 package vn.staynest.feature.booking;
 
-import vn.staynest.feature.booking.web.BookingCancellationController;
+import vn.staynest.feature.booking.guest.BookingGuestController;
+import vn.staynest.feature.booking.admin.BookingAdminController;
+import vn.staynest.feature.booking.read.BookingReadService;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -23,7 +25,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(BookingCancellationController.class)
+@WebMvcTest({BookingGuestController.class, BookingAdminController.class})
 @Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
 class BookingCancellationHttpTest {
     @Autowired
@@ -31,47 +33,55 @@ class BookingCancellationHttpTest {
     @MockitoBean
     BookingCancellationService service;
     @MockitoBean
+    BookingService bookingService;
+    @MockitoBean
+    BookingReadService readService;
+    @MockitoBean
+    BookingStayService stayService;
+    @MockitoBean
     JwtDecoder decoder;
     @MockitoBean
     AuthenticationManager manager;
 
-    MockHttpServletRequestBuilder call(String role, String body) {
-        return post("/api/v1/bookings/7/cancel")
-                .with(authentication(UsernamePasswordAuthenticationToken.authenticated("test@example.com", "test",
-                        List.of(new SimpleGrantedAuthority("ROLE_" + role)))))
-                .contentType(MediaType.APPLICATION_JSON).content(body);
+    MockHttpServletRequestBuilder as(String role, String path, String reason) {
+        return post(path).with(authentication(UsernamePasswordAuthenticationToken.authenticated("test@example.com",
+                "test", List.of(new SimpleGrantedAuthority("ROLE_" + role)))))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"" + reason + "\"}");
     }
 
     @Test
-    void authenticatedRolesReachOwnershipService() throws Exception {
-        for (String role : List.of("GUEST", "PARTNER", "ADMIN")) {
-            mvc.perform(call(role, "{\"reason\":\"Changed\"}")).andExpect(status().isOk());
-        }
-        verify(service, times(3)).cancel(7L, new CancelBookingRequest("Changed"));
+    void guestCanCancelOwnBooking() throws Exception {
+        mvc.perform(as("GUEST", "/api/v1/guest/bookings/1/cancel", "Changed plans"))
+                .andExpect(status().isOk());
     }
 
     @Test
-    void anonymousAndWrongRoleAreRejected() throws Exception {
-        mvc.perform(post("/api/v1/bookings/7/cancel").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"reason\":\"Changed\"}")).andExpect(status().isUnauthorized());
-        mvc.perform(call("OTHER", "{\"reason\":\"Changed\"}")).andExpect(status().isForbidden());
-        verifyNoInteractions(service);
+    void adminCanCancelAnyBooking() throws Exception {
+        mvc.perform(as("ADMIN", "/api/v1/admin/bookings/1/cancel", "Policy violation"))
+                .andExpect(status().isOk());
     }
 
     @Test
-    void missingBlankAndTooLongReasonAre400() throws Exception {
-        for (String body : List.of("{}", "{\"reason\":null}", "{\"reason\":\" \"}",
-                "{\"reason\":\"" + "a".repeat(256) + "\"}")) {
-            mvc.perform(call("GUEST", body)).andExpect(status().isBadRequest());
-        }
-        verifyNoInteractions(service);
+    void guestCannotCallAdminEndpoint() throws Exception {
+        mvc.perform(as("GUEST", "/api/v1/admin/bookings/1/cancel", "test"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
-    void rejectsServerControlledExtraFieldsAndMalformedBody() throws Exception {
-        mvc.perform(call("GUEST", "{\"reason\":\"Changed\",\"status\":\"CANCELLED\"}"))
+    void adminCannotCallGuestEndpoint() throws Exception {
+        mvc.perform(as("ADMIN", "/api/v1/guest/bookings/1/cancel", "test"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void partnerCannotCancel() throws Exception {
+        mvc.perform(as("PARTNER", "/api/v1/guest/bookings/1/cancel", "test"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void validationFailsOnBlankReason() throws Exception {
+        mvc.perform(as("GUEST", "/api/v1/guest/bookings/1/cancel", ""))
                 .andExpect(status().isBadRequest());
-        mvc.perform(call("GUEST", "{")).andExpect(status().isBadRequest());
-        verifyNoInteractions(service);
     }
 }

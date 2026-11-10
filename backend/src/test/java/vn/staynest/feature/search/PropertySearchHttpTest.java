@@ -1,6 +1,6 @@
 package vn.staynest.feature.search;
 
-import vn.staynest.feature.search.web.PropertySearchController;
+import vn.staynest.feature.search.catalog.PropertySearchPublicController;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -20,7 +20,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(PropertySearchController.class)
+@WebMvcTest(PropertySearchPublicController.class)
 @Import({SecurityConfig.class,GlobalExceptionHandler.class,UploadProperties.class})
 class PropertySearchHttpTest {
     @Autowired MockMvc mvc;
@@ -28,7 +28,7 @@ class PropertySearchHttpTest {
     @MockitoBean JwtDecoder decoder;
     @MockitoBean AuthenticationManager authenticationManager;
     MockHttpServletRequestBuilder valid() {
-        return get("/api/v1/properties/search").param("city","Hanoi").param("checkIn","2026-11-01")
+        return get("/api/v1/public/properties/search").param("city","Hanoi").param("checkIn","2026-11-01")
                 .param("checkOut","2026-11-04").param("adults","4").param("rooms","2");
     }
     @Test void anonymousCanReadSearchWithWrappedPage() throws Exception {
@@ -45,7 +45,7 @@ class PropertySearchHttpTest {
         verify(service).search(argThat(r->r.sort().equals("totalPrice,asc") && r.propertyType().name().equals("HOTEL") && r.page()==1));
     }
     @Test void missingRequiredQueryFieldsAre400() throws Exception {
-        mvc.perform(get("/api/v1/properties/search")).andExpect(status().isBadRequest()); verifyNoInteractions(service);
+        mvc.perform(get("/api/v1/public/properties/search")).andExpect(status().isBadRequest()); verifyNoInteractions(service);
     }
     @Test void malformedDateNumberAndEnumAre400() throws Exception {
         mvc.perform(valid().with(request->{request.setParameter("checkIn","bad-date");return request;})).andExpect(status().isBadRequest());
@@ -61,6 +61,6 @@ class PropertySearchHttpTest {
         mvc.perform(valid()).andExpect(status().isBadRequest()).andExpect(jsonPath("$.statusCode").value(400));
     }
     @Test void postDoesNotBecomePublicSearchMutation() throws Exception {
-        mvc.perform(post("/api/v1/properties/search")).andExpect(status().isUnauthorized()); verifyNoInteractions(service);
+        mvc.perform(post("/api/v1/public/properties/search")).andExpect(status().isUnauthorized()); verifyNoInteractions(service);
     }
 }

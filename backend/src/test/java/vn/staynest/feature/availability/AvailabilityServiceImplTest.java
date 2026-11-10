@@ -13,7 +13,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 import vn.staynest.exception.*;
 import vn.staynest.feature.availability.dto.*;
-import vn.staynest.feature.partner.*;
+import vn.staynest.feature.partneraccount.*;
 import vn.staynest.feature.property.*;
 import vn.staynest.feature.roomtype.*;
 import vn.staynest.feature.user.*;
@@ -31,7 +31,7 @@ class AvailabilityServiceImplTest {
     UserRepository users;
     SecurityUtil security;
     EntityManager em;
-    AvailabilityServiceImpl service;
+    AvailabilityService service;
     Clock clock;
     User actor;
     Partner partner;
@@ -44,8 +44,8 @@ class AvailabilityServiceImplTest {
         FACTORY.close();
     }
 
-    AvailabilityServiceImpl withClock(Clock clock) {
-        return new AvailabilityServiceImpl(inventory, rooms, properties, partners, users, security, em,
+    AvailabilityService withClock(Clock clock) {
+        return new AvailabilityService(inventory, rooms, properties, partners, users, security, em,
                 FACTORY.getValidator(), clock);
     }
 

@@ -19,10 +19,11 @@ import vn.staynest.exception.*;
 import vn.staynest.feature.payment.*;
 import vn.staynest.feature.payment.dto.*;
 import vn.staynest.feature.user.User;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -86,7 +87,7 @@ class PaymentInitiationMySqlIntegrationTest extends PaymentModelMySqlIntegration
     }
 
     MockHttpServletRequestBuilder payAs(User user, Long id, String key, String method) {
-        return post("/api/v1/payments")
+        return post("/api/v1/guest/payments")
                 .with(authentication(UsernamePasswordAuthenticationToken.authenticated(user.getEmail(), "test",
                         List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())))))
                 .contentType(MediaType.APPLICATION_JSON).header("Idempotency-Key", key)
@@ -164,41 +165,66 @@ class PaymentInitiationMySqlIntegrationTest extends PaymentModelMySqlIntegration
         Long id = order("provider-missing");
         mvc.perform(payAs(actor, id, "key", "MOMO")).andExpect(status().isServiceUnavailable());
         assertEquals(0, payments.count());
-        mvc.perform(payAs(owner(), id, "key", "MOMO")).andExpect(status().isNotFound());
+        mvc.perform(payAs(owner(), id, "key", "MOMO")).andExpect(status().isForbidden());
         assertTrue(gateway.calls.isEmpty());
     }
 
     @Test
-    void operationalPartnerAndStrangerCannotInitiateButAdminCan() throws Exception {
+    void onlyGuestBookerMayInitiateThroughHttp() throws Exception {
         Long id = order("payment-owner");
         for (User user : List.of(owner(), namedUser("stranger-pay@example.com", User.UserRole.GUEST))) {
-            mvc.perform(payAs(user, id, "key", "VNPAY")).andExpect(status().isNotFound());
+            mvc.perform(payAs(user, id, "key", "VNPAY")).andExpect(status().is(user.getRole() == User.UserRole.PARTNER ? 403 : 404));
         }
-        mvc.perform(payAs(admin(), id, "key", "VNPAY")).andExpect(status().isCreated());
-        assertEquals(1, gateway.calls.size());
+        mvc.perform(payAs(admin(), id, "key", "VNPAY")).andExpect(status().isForbidden());
+        assertTrue(gateway.calls.isEmpty());
     }
 
     @Test
-    void partnerAsBookerAndHiddenCatalogStillAllowInitiation() {
-        open(5);
-        Long id = as(owner(), () -> bookingService.create(request(1), "partner-booker")).booking().id();
+    void guestCanStillPayOwnBookingAfterCatalogIsHidden() {
+        Long id = order("hidden-catalog");
         tx.executeWithoutResult(s -> {
             em.find(Property.class, property.getId()).setStatus(Property.PropertyStatus.INACTIVE);
             em.find(Partner.class, property.getPartner().getId()).setStatus(Partner.PartnerStatus.SUSPENDED);
         });
-        assertEquals(201, initiate(owner(), id, "pay").httpStatus());
+        assertEquals(201, initiate(actor, id, "pay").httpStatus());
         assertEquals(Booking.BookingStatus.PENDING, state(id));
+    }
+
+    @Test
+    void guestJwtCannotInitiateOrResumeAfterAccountIsPromotedToAdmin() throws Exception {
+        Long id = order("promoted-guest-payment");
+        assertEquals(201, initiate(actor, id, "initial").httpStatus());
+        var promoted = namedUser("promoted-guest-pay@example.com", User.UserRole.GUEST);
+        var oldGuestJwt = jwt().jwt(token -> token.subject(promoted.getEmail())
+                        .claim("userId", promoted.getId()).claim("role", "GUEST"))
+                .authorities(new SimpleGrantedAuthority("ROLE_GUEST"));
+        tx.executeWithoutResult(s -> em.find(User.class, promoted.getId()).setRole(User.UserRole.ADMIN));
+
+        mvc.perform(post("/api/v1/guest/payments").with(oldGuestJwt)
+                        .header("Idempotency-Key", "foreign-payment")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"bookingId\":" + id + ",\"paymentMethod\":\"VNPAY\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/guest/payments/booking/{id}/resume", id).with(oldGuestJwt))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/guest/payments/booking/{id}/resume", id)
+                        .with(jwt().jwt(token -> token.subject(actor.getEmail()).claim("role", "GUEST"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_GUEST"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.paymentUrl").value(URL));
+        assertEquals(1, payments.count());
+        assertEquals(1, gateway.calls.size());
     }
 
     @Test
     void staleAdminClaimAndLockedActorAreCheckedAgainstDatabase() throws Exception {
         Long id = order("stale-pay");
         var stranger = namedUser("stale-admin@example.com", User.UserRole.GUEST);
-        mvc.perform(post("/api/v1/payments")
+        mvc.perform(post("/api/v1/guest/payments")
                 .with(authentication(UsernamePasswordAuthenticationToken.authenticated(stranger.getEmail(), "test",
                         List.of(new SimpleGrantedAuthority("ROLE_ADMIN")))))
                 .contentType(MediaType.APPLICATION_JSON).header("Idempotency-Key", "key")
-                .content("{\"bookingId\":" + id + ",\"paymentMethod\":\"VNPAY\"}")).andExpect(status().isNotFound());
+                .content("{\"bookingId\":" + id + ",\"paymentMethod\":\"VNPAY\"}")).andExpect(status().isForbidden());
         tx.executeWithoutResult(s -> em.find(User.class, actor.getId()).setStatus(User.UserStatus.LOCKED));
         mvc.perform(payAs(actor, id, "key", "VNPAY")).andExpect(status().isForbidden());
         assertEquals(0, payments.count());

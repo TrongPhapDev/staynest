@@ -1,6 +1,6 @@
 package vn.staynest.feature.payment;
 
-import vn.staynest.feature.payment.web.PaymentInitiationController;
+import vn.staynest.feature.payment.guest.PaymentInitiationGuestController;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -22,7 +22,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(PaymentInitiationController.class)
+@WebMvcTest(PaymentInitiationGuestController.class)
 @Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
 class PaymentInitiationHttpTest {
     @Autowired
@@ -35,7 +35,7 @@ class PaymentInitiationHttpTest {
     AuthenticationManager manager;
 
     MockHttpServletRequestBuilder call(String role) {
-        return post("/api/v1/payments")
+        return post("/api/v1/guest/payments")
                 .with(authentication(UsernamePasswordAuthenticationToken.authenticated("test@example.com", "test",
                         List.of(new SimpleGrantedAuthority("ROLE_" + role)))))
                 .contentType(MediaType.APPLICATION_JSON).header("Idempotency-Key", "key")
@@ -45,10 +45,10 @@ class PaymentInitiationHttpTest {
     @Test
     void resumeRequiresLoginAndUsesExistingPaymentWithoutNewKey() throws Exception {
         when(service.resume(5L)).thenReturn(new PaymentInitiationService.Result(200, null));
-        mvc.perform(post("/api/v1/payments/booking/5/resume").with(authentication(
+        mvc.perform(post("/api/v1/guest/payments/booking/5/resume").with(authentication(
                 UsernamePasswordAuthenticationToken.authenticated("guest", "test", List.of(new SimpleGrantedAuthority("ROLE_GUEST"))))))
                 .andExpect(status().isOk());
-        mvc.perform(post("/api/v1/payments/booking/5/resume")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/guest/payments/booking/5/resume")).andExpect(status().isUnauthorized());
         verify(service).resume(5L);
         verify(service, never()).initiate(any(), anyString());
     }
@@ -62,19 +62,19 @@ class PaymentInitiationHttpTest {
     }
 
     @Test
-    void narrowRoleMatcherAllowsPartnerBookerButRejectsUnknownAndAnonymous() throws Exception {
+    void onlyGuestCanInitiateAndOtherRolesAreRejected() throws Exception {
         when(service.initiate(any(), anyString())).thenReturn(new PaymentInitiationService.Result(200, null));
         for (String role : List.of("PARTNER", "ADMIN")) {
-            mvc.perform(call(role)).andExpect(status().isOk());
+            mvc.perform(call(role)).andExpect(status().isForbidden());
         }
         mvc.perform(call("OTHER")).andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/payments")).andExpect(status().isUnauthorized());
-        verify(service, times(2)).initiate(any(), anyString());
+        mvc.perform(post("/api/v1/guest/payments")).andExpect(status().isUnauthorized());
+        verifyNoInteractions(service);
     }
 
     @Test
     void missingHeaderInvalidBodyAndClientControlledMoneyAre400() throws Exception {
-        mvc.perform(post("/api/v1/payments")
+        mvc.perform(post("/api/v1/guest/payments")
                 .with(authentication(UsernamePasswordAuthenticationToken.authenticated("t", "t",
                         List.of(new SimpleGrantedAuthority("ROLE_GUEST")))))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"bookingId\":1,\"paymentMethod\":\"VNPAY\"}"))

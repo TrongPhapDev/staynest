@@ -1,4 +1,5 @@
 package vn.staynest.feature.booking;
+import vn.staynest.feature.booking.dto.*;
 
 import java.util.List;
 import jakarta.persistence.*;
@@ -6,7 +7,7 @@ import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.junit.jupiter.api.Test;
 import vn.staynest.feature.user.User;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import vn.staynest.feature.payment.Payment;
 import static org.junit.jupiter.api.Assertions.*;
@@ -19,7 +20,7 @@ class AcceptedPaymentMappingTest {
                 .applySetting("hibernate.dialect", "org.hibernate.dialect.MySQLDialect")
                 .applySetting("hibernate.hbm2ddl.auto", "none").build();
         try {
-            var metadata = new MetadataSources(registry).addAnnotatedClass(User.class).addAnnotatedClass(Partner.class)
+            var metadata = new MetadataSources(registry).addAnnotatedClass(User.class).addAnnotatedClass(vn.staynest.feature.catalog.MediaAsset.class).addAnnotatedClass(vn.staynest.feature.catalog.PropertyImage.class).addAnnotatedClass(vn.staynest.feature.catalog.RoomImage.class).addAnnotatedClass(vn.staynest.feature.roomtype.RoomType.class).addAnnotatedClass(vn.staynest.feature.catalog.Amenity.class).addAnnotatedClass(vn.staynest.feature.promotion.Promotion.class).addAnnotatedClass(Partner.class)
                     .addAnnotatedClass(Property.class)
                     .addAnnotatedClass(Booking.class).addAnnotatedClass(Payment.class).buildMetadata();
             var root = metadata.getEntityBinding(Booking.class.getName()).getTable();

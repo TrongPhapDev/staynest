@@ -26,7 +26,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import vn.staynest.exception.ResourceConflictException;
 import vn.staynest.feature.availability.dto.*;
-import vn.staynest.feature.partner.*;
+import vn.staynest.feature.partneraccount.*;
 import vn.staynest.feature.property.*;
 import vn.staynest.feature.roomtype.*;
 import vn.staynest.feature.user.*;
@@ -39,6 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                                                                         
             
    
+@org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=create-drop", "spring.jpa.show-sql=false",
         "spring.sql.init.mode=never", "app.seed-data=false", "app.booking.expiry.enabled=false" })
 @AutoConfigureMockMvc
@@ -162,16 +163,16 @@ class AvailabilityMySqlIntegrationTest {
 
     @Test
     void httpWritesRealRowsAndRejectsStaleVersions() throws Exception {
-        mvc.perform(post("/api/v1/availability").with(authentication(auth(OWNER, "PARTNER")))
+        mvc.perform(post("/api/v1/partner/availability").with(authentication(auth(OWNER, "PARTNER")))
                 .contentType(MediaType.APPLICATION_JSON).content(form(day, 5, null)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.roomsAvailable").value(5));
         Long initial = row(day).getVersion();
         assertNotNull(initial);
-        mvc.perform(post("/api/v1/availability").with(authentication(auth(OWNER, "PARTNER")))
+        mvc.perform(post("/api/v1/partner/availability").with(authentication(auth(OWNER, "PARTNER")))
                 .contentType(MediaType.APPLICATION_JSON).content(form(day, 8, initial))).andExpect(status().isOk());
         assertEquals(initial + 1, row(day).getVersion());
         for (Long version : new Long[] { initial, null }) {
-            mvc.perform(post("/api/v1/availability").with(authentication(auth(OWNER, "PARTNER")))
+            mvc.perform(post("/api/v1/partner/availability").with(authentication(auth(OWNER, "PARTNER")))
                     .contentType(MediaType.APPLICATION_JSON).content(form(day, 99, version)))
                     .andExpect(status().isConflict());
         }
@@ -180,19 +181,19 @@ class AvailabilityMySqlIntegrationTest {
 
     @Test
     void httpOwnerRoleDateRangeAndServerFields() throws Exception {
-        var request = post("/api/v1/availability").contentType(MediaType.APPLICATION_JSON).content(form(day, 5, null));
+        var request = post("/api/v1/partner/availability").contentType(MediaType.APPLICATION_JSON).content(form(day, 5, null));
         mvc.perform(request).andExpect(status().isUnauthorized());
         mvc.perform(request.with(authentication(auth("guest@example.com", "GUEST")))).andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/availability").with(authentication(auth("other@example.com", "PARTNER")))
+        mvc.perform(post("/api/v1/partner/availability").with(authentication(auth("other@example.com", "PARTNER")))
                 .contentType(MediaType.APPLICATION_JSON).content(form(day, 5, null))).andExpect(status().isNotFound());
-        mvc.perform(post("/api/v1/availability").with(authentication(auth(OWNER, "PARTNER")))
+        mvc.perform(post("/api/v1/partner/availability").with(authentication(auth(OWNER, "PARTNER")))
                 .contentType(MediaType.APPLICATION_JSON).content(form(day.minusDays(2), 5, null)))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/v1/availability").with(authentication(auth(OWNER, "PARTNER")))
+        mvc.perform(post("/api/v1/partner/availability").with(authentication(auth(OWNER, "PARTNER")))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(form(day, 5, null).replace("}", ",\"roomsAvailable\":999}")))
                 .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/v1/availability/mine").with(authentication(auth(OWNER, "PARTNER")))
+        mvc.perform(get("/api/v1/partner/availability/mine").with(authentication(auth(OWNER, "PARTNER")))
                 .param("roomTypeId", roomId.toString()).param("from", day.toString())
                 .param("to", day.plusDays(91).toString()))
                 .andExpect(status().isBadRequest());
@@ -384,7 +385,7 @@ class AvailabilityMySqlIntegrationTest {
         asOwner(() -> service.bulk(new BulkAvailabilityRequest(roomId, List.of(
                 new BulkAvailabilityRequest.Item(day.plusDays(2), 0, null, null),
                 new BulkAvailabilityRequest.Item(day, 4, BigDecimal.ZERO, null)))));
-        mvc.perform(get("/api/v1/availability").param("roomTypeId", roomId.toString())
+        mvc.perform(get("/api/v1/public/availability").param("roomTypeId", roomId.toString())
                 .param("from", day.toString()).param("to", day.plusDays(3).toString()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].stayDate").value(day.toString()))
@@ -396,7 +397,7 @@ class AvailabilityMySqlIntegrationTest {
             var room = rooms.findById(roomId).orElseThrow();
             room.setStatus(RoomType.RoomStatus.INACTIVE);
         });
-        mvc.perform(get("/api/v1/availability").param("roomTypeId", roomId.toString())
+        mvc.perform(get("/api/v1/public/availability").param("roomTypeId", roomId.toString())
                 .param("from", day.toString()).param("to", day.plusDays(3).toString()))
                 .andExpect(status().isNotFound());
     }
@@ -412,7 +413,7 @@ class AvailabilityMySqlIntegrationTest {
                 property.getPartner().setStatus(
                         parent.equals("partner") ? Partner.PartnerStatus.SUSPENDED : Partner.PartnerStatus.ACTIVE);
             });
-            mvc.perform(get("/api/v1/availability").param("roomTypeId", roomId.toString())
+            mvc.perform(get("/api/v1/public/availability").param("roomTypeId", roomId.toString())
                     .param("from", day.toString()).param("to", day.plusDays(1).toString()))
                     .andExpect(status().isNotFound());
         }
@@ -422,14 +423,14 @@ class AvailabilityMySqlIntegrationTest {
     void httpBulkSortedAndNullOverrideClearsPrice() throws Exception {
         String body = "{\"roomTypeId\":" + roomId + ",\"items\":[{\"stayDate\":\"" + day.plusDays(1)
                 + "\",\"totalRooms\":2},{\"stayDate\":\"" + day + "\",\"totalRooms\":4,\"priceOverride\":0}]}";
-        mvc.perform(put("/api/v1/availability/bulk").with(authentication(auth(OWNER, "PARTNER")))
+        mvc.perform(put("/api/v1/partner/availability/bulk").with(authentication(auth(OWNER, "PARTNER")))
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].stayDate").value(day.toString()));
         assertEquals(2, inventory.count());
         assertEquals(0, row(day).getPriceOverride().signum());
         write(day, 4, row(day).getVersion());
         assertNull(row(day).getPriceOverride());
-        mvc.perform(get("/api/v1/availability/mine").with(authentication(auth(OWNER, "PARTNER")))
+        mvc.perform(get("/api/v1/partner/availability/mine").with(authentication(auth(OWNER, "PARTNER")))
                 .param("roomTypeId", roomId.toString()).param("from", day.toString())
                 .param("to", day.plusDays(1).toString()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(1));

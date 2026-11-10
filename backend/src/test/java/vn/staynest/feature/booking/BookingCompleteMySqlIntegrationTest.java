@@ -9,7 +9,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import vn.staynest.feature.payment.Payment;
 import vn.staynest.feature.user.User;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import vn.staynest.feature.rateplan.RatePlan;
 import static org.junit.jupiter.api.Assertions.*;
@@ -19,8 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @AutoConfigureMockMvc
 @Import({ BookingControllerIntegrationTest.ClockConfig.class, vn.staynest.support.JdbcTestHooks.class,
-        PaymentInitiationMySqlIntegrationTest.GatewayConfig.class, PaymentResultMySqlIntegrationTest.EventConfig.class,
-        RefundMySqlIntegrationTest.RefundConfig.class })
+        PaymentInitiationMySqlIntegrationTest.GatewayConfig.class, PaymentResultMySqlIntegrationTest.EventConfig.class })
 @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "STAYNEST_MYSQL_TEST_URL", matches = ".+")
 class BookingCompleteMySqlIntegrationTest extends BookingCheckInMySqlIntegrationTest {
     Long checkedIn(String key) {
@@ -30,7 +29,7 @@ class BookingCompleteMySqlIntegrationTest extends BookingCheckInMySqlIntegration
     }
 
     org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder complete(User user, Long id) {
-        return post("/api/v1/bookings/" + id + "/complete")
+        return post("/api/v1/" + (user.getRole() == User.UserRole.ADMIN ? "admin" : "partner") + "/bookings/" + id + "/complete")
                 .with(authentication(UsernamePasswordAuthenticationToken.authenticated(user.getEmail(), "test",
                         List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())))));
     }
@@ -52,7 +51,7 @@ class BookingCompleteMySqlIntegrationTest extends BookingCheckInMySqlIntegration
         heldOnce();
         assertEquals(Booking.BookingStatus.COMPLETED, history(actor, id, 0, 10).bookingStatus());
         assertTrue(gateway.calls.isEmpty());
-        assertTrue(refundGateway.calls.isEmpty());
+
     }
 
     @Test
@@ -89,7 +88,7 @@ class BookingCompleteMySqlIntegrationTest extends BookingCheckInMySqlIntegration
         var wrong = namedUser("wrong-complete@example.com", User.UserRole.PARTNER);
         mvc.perform(complete(wrong, id)).andExpect(status().isNotFound());
         tx.executeWithoutResult(s -> em.find(User.class, actor.getId()).setRole(User.UserRole.PARTNER));
-        mvc.perform(post("/api/v1/bookings/" + id + "/complete").with(authentication(UsernamePasswordAuthenticationToken
+        mvc.perform(post("/api/v1/partner/bookings/" + id + "/complete").with(authentication(UsernamePasswordAuthenticationToken
                 .authenticated(actor.getEmail(), "test", List.of(new SimpleGrantedAuthority("ROLE_PARTNER"))))))
                 .andExpect(status().isNotFound());
         assertEquals(Booking.BookingStatus.CHECKED_IN, state(id));
@@ -116,7 +115,7 @@ class BookingCompleteMySqlIntegrationTest extends BookingCheckInMySqlIntegration
         var owner = owner();
         tx.executeWithoutResult(s -> em.find(User.class, owner.getId()).setStatus(User.UserStatus.LOCKED));
         mvc.perform(complete(owner, id)).andExpect(status().isForbidden());
-        mvc.perform(post("/api/v1/bookings/" + id + "/complete").with(authentication(UsernamePasswordAuthenticationToken
+        mvc.perform(post("/api/v1/admin/bookings/" + id + "/complete").with(authentication(UsernamePasswordAuthenticationToken
                 .authenticated(actor.getEmail(), "test", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))))))
                 .andExpect(status().isForbidden());
         assertEquals(Booking.BookingStatus.CHECKED_IN, state(id));

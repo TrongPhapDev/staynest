@@ -2,7 +2,8 @@ package vn.staynest.feature.booking;
 
 import vn.staynest.feature.booking.read.BookingListQuery;
 import vn.staynest.feature.booking.read.BookingReadRepository;
-import vn.staynest.feature.booking.read.BookingReadServiceImpl;
+import vn.staynest.feature.booking.read.BookingReadService;
+import vn.staynest.feature.booking.read.BookingReadTransactions;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -15,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class BookingReadServiceTest {
     BookingReadTransactions transactions=mock(BookingReadTransactions.class);
-    BookingReadServiceImpl service=new BookingReadServiceImpl(transactions);
+    BookingReadService service=new BookingReadService(transactions);
     ResultPageDTO<BookingSummaryResponse> empty() {return ResultPageDTO.of(List.of(),0,10,0);}
     @Test void normalListUsesScopedQueryWithoutExpiryWrites() {
         var page=empty();when(transactions.page(any())).thenReturn(new BookingReadRepository.PageRead(page,List.of()));

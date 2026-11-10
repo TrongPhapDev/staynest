@@ -12,10 +12,13 @@ import org.springframework.jdbc.datasource.DelegatingDataSource;
 @TestConfiguration(proxyBeanMethods=false)
 public class JdbcTestHooks {
     public static final ThreadLocal<Runnable> AFTER_INVENTORY_UPDATE=new ThreadLocal<>();
+    public static final ThreadLocal<Runnable> BEFORE_USER_INSERT=new ThreadLocal<>();
     public static final ThreadLocal<Runnable> BEFORE_BOOKING_INSERT=new ThreadLocal<>();
     public static final ThreadLocal<Runnable> AFTER_PAYMENT_HISTORY_COUNT=new ThreadLocal<>();
     public static final ThreadLocal<Runnable> AFTER_STATS_GROSS=new ThreadLocal<>();
     public static final ThreadLocal<Runnable> AFTER_AUTH_TOKEN_PROBE=new ThreadLocal<>();
+    public static final ThreadLocal<Runnable> AFTER_AUTH_TOKEN_INSERT=new ThreadLocal<>();
+    public static final ThreadLocal<Runnable> AFTER_AUTH_TOKEN_UPDATE=new ThreadLocal<>();
     @Bean static BeanPostProcessor reservationHooks() {
         return new BeanPostProcessor() {
             @Override public Object postProcessAfterInitialization(Object bean,String name) {
@@ -36,8 +39,11 @@ public class JdbcTestHooks {
             if(method.getName().equals("prepareStatement") && args[0] instanceof String sql && result instanceof PreparedStatement statement) {
                 return Proxy.newProxyInstance(PreparedStatement.class.getClassLoader(),new Class<?>[]{PreparedStatement.class},(p,m,a)->{
                     boolean execute=m.getName().startsWith("execute");
+                    if(execute && sql.startsWith("insert into users ")) {run(BEFORE_USER_INSERT);}
                     if(execute && sql.startsWith("insert into bookings ")) {run(BEFORE_BOOKING_INSERT);}
                     Object value=call(m,statement,a);
+                    if(execute && sql.startsWith("insert into refresh_tokens ")) {run(AFTER_AUTH_TOKEN_INSERT);}
+                    if(execute && sql.startsWith("update refresh_tokens ")) {run(AFTER_AUTH_TOKEN_UPDATE);}
                     if(execute && sql.startsWith("select ") && !sql.contains("for update")) {
                         if(sql.contains("from refresh_tokens ")) {run(AFTER_AUTH_TOKEN_PROBE);}
                     }

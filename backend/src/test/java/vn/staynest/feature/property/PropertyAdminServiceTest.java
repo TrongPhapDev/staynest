@@ -18,8 +18,8 @@ import org.springframework.security.access.AccessDeniedException;
 import vn.staynest.exception.InvalidRequestException;
 import vn.staynest.exception.ResourceConflictException;
 import vn.staynest.exception.ResourceNotFoundException;
-import vn.staynest.feature.partner.Partner;
-import vn.staynest.feature.partner.PartnerRepository;
+import vn.staynest.feature.partneraccount.Partner;
+import vn.staynest.feature.partneraccount.PartnerRepository;
 import vn.staynest.feature.property.dto.RejectPropertyRequest;
 import vn.staynest.feature.user.User;
 import vn.staynest.feature.user.UserRepository;
@@ -35,10 +35,10 @@ class PropertyAdminServiceTest {
     @Mock UserRepository users;
     @Mock SecurityUtil security;
     @Mock EntityManager em;
-    PropertyAdminServiceImpl service;
+    PropertyAdminService service;
 
     @BeforeEach void setup() {
-        service = new PropertyAdminServiceImpl(properties, partners, users, security, em);
+        service = new PropertyAdminService(properties, partners, users, security, em);
     }
 
     User admin() {

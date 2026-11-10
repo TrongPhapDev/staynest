@@ -11,7 +11,7 @@ import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.repository.query.parser.Part;
 import org.springframework.data.repository.query.parser.PartTree;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.user.User;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -28,7 +28,7 @@ class PropertyMappingTest {
             var metadata = new MetadataSources(registry)
                     .addAnnotatedClass(Property.class)
                     .addAnnotatedClass(Partner.class)
-                    .addAnnotatedClass(User.class)
+                    .addAnnotatedClass(User.class).addAnnotatedClass(vn.staynest.feature.catalog.MediaAsset.class).addAnnotatedClass(vn.staynest.feature.catalog.PropertyImage.class).addAnnotatedClass(vn.staynest.feature.catalog.RoomImage.class).addAnnotatedClass(vn.staynest.feature.roomtype.RoomType.class).addAnnotatedClass(vn.staynest.feature.catalog.Amenity.class).addAnnotatedClass(vn.staynest.feature.promotion.Promotion.class)
                     .buildMetadata();
             var table = metadata.getEntityBinding(Property.class.getName()).getTable();
             assertEquals("properties", table.getName());

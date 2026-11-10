@@ -7,9 +7,11 @@ import org.springframework.data.jpa.repository.Lock;
 import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import vn.staynest.feature.property.Property;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 
 public interface RoomTypeRepository extends JpaRepository<RoomType, Long> {
+    boolean existsByPrimaryImageUrl(String url);
+
         Page<RoomType> findAllByProperty_Id(Long propertyId, Pageable pageable);
 
         @Lock(LockModeType.PESSIMISTIC_WRITE)

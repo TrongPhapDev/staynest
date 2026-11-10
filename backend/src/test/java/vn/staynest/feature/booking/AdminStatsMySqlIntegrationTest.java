@@ -21,8 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @AutoConfigureMockMvc
 @Import({ BookingControllerIntegrationTest.ClockConfig.class, JdbcTestHooks.class,
-        PaymentInitiationMySqlIntegrationTest.GatewayConfig.class, PaymentResultMySqlIntegrationTest.EventConfig.class,
-        RefundMySqlIntegrationTest.RefundConfig.class })
+        PaymentInitiationMySqlIntegrationTest.GatewayConfig.class, PaymentResultMySqlIntegrationTest.EventConfig.class })
 @org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable(named = "STAYNEST_MYSQL_TEST_URL", matches = ".+")
 class AdminStatsMySqlIntegrationTest extends BookingNoShowMySqlIntegrationTest {
     @Autowired
@@ -126,7 +125,7 @@ class AdminStatsMySqlIntegrationTest extends BookingNoShowMySqlIntegrationTest {
         assertEquals(Booking.BookingStatus.PENDING, state(id));
         heldOnce();
         assertTrue(gateway.calls.isEmpty());
-        assertTrue(refundGateway.calls.isEmpty());
+
     }
 
     @Test
@@ -167,38 +166,4 @@ class AdminStatsMySqlIntegrationTest extends BookingNoShowMySqlIntegrationTest {
                 .andExpect(status().isBadRequest());
     }
 
-    @Test
-    void repeatableReadKeepsGrossAndRefundTotalsInSameSnapshotAcrossConcurrentRefund() throws Exception {
-        var p = cancelled("stats-snapshot");
-        var admin = admin();
-        var start = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS).minusSeconds(10);
-        var end = clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS).plusSeconds(10);
-        var entered = new CountDownLatch(1);
-        var release = new CountDownLatch(1);
-        var expectedRefund = loaded(p).getRefundAmount();
-        try (var pool = Executors.newSingleThreadExecutor()) {
-            var reading = pool.submit(() -> {
-                JdbcTestHooks.AFTER_STATS_GROSS.set(() -> pause(entered, release));
-                try {
-                    return as(admin, () -> stats.report(start.toString(), end.toString()));
-                } finally {
-                    JdbcTestHooks.AFTER_STATS_GROSS.remove();
-                }
-            });
-            try {
-                assertTrue(entered.await(10, TimeUnit.SECONDS));
-                refunds.process(p.getId());
-                release.countDown();
-                var before = reading.get(10, TimeUnit.SECONDS);
-                assertEquals(p.getAmount(), before.grossPaid());
-                assertEquals(0, before.refundsPaid().signum());
-            } finally {
-                release.countDown();
-            }
-        }
-        var after = as(admin, () -> stats.report(start.toString(), end.toString()));
-        assertEquals(expectedRefund, after.refundsPaid());
-        assertEquals(Payment.PaymentStatus.REFUNDED, loaded(p).getPaymentStatus());
-        released(5);
-    }
 }

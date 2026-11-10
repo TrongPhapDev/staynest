@@ -9,7 +9,7 @@ import org.springframework.data.repository.query.parser.PartTree;
 import vn.staynest.feature.cancellationpolicy.CancellationPolicy;
 import vn.staynest.feature.roomtype.RoomType;
 import vn.staynest.feature.property.Property;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.user.User;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -19,7 +19,7 @@ class RatePlanMappingTest {
             .applySetting("hibernate.dialect","org.hibernate.dialect.MySQLDialect").applySetting("hibernate.hbm2ddl.auto","none").build();
         try{
             var metadata=new MetadataSources(registry).addAnnotatedClass(RatePlan.class).addAnnotatedClass(RoomType.class)
-                .addAnnotatedClass(Property.class).addAnnotatedClass(Partner.class).addAnnotatedClass(User.class)
+                .addAnnotatedClass(Property.class).addAnnotatedClass(Partner.class).addAnnotatedClass(User.class).addAnnotatedClass(vn.staynest.feature.catalog.MediaAsset.class).addAnnotatedClass(vn.staynest.feature.catalog.PropertyImage.class).addAnnotatedClass(vn.staynest.feature.catalog.RoomImage.class).addAnnotatedClass(vn.staynest.feature.catalog.Amenity.class).addAnnotatedClass(vn.staynest.feature.promotion.Promotion.class)
                 .addAnnotatedClass(CancellationPolicy.class).buildMetadata();
             var table=metadata.getEntityBinding(RatePlan.class.getName()).getTable();assertEquals("rate_plans",table.getName());
             var columns=table.getColumns().stream().collect(java.util.stream.Collectors.toMap(c->c.getName(),c->c));

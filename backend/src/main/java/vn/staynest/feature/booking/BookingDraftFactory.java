@@ -1,26 +1,33 @@
 package vn.staynest.feature.booking;
 
 import java.math.BigDecimal;
-import java.time.*;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Objects;
 import org.springframework.stereotype.Component;
 import vn.staynest.exception.InvalidRequestException;
-import vn.staynest.feature.user.User;
-import vn.staynest.feature.property.Property;
-import vn.staynest.feature.partner.Partner;
-import vn.staynest.feature.roomtype.RoomType;
-import vn.staynest.feature.rateplan.RatePlan;
+import vn.staynest.feature.booking.dto.BookingCommand;
+import vn.staynest.feature.booking.dto.BookingDraft;
+import vn.staynest.feature.booking.dto.BookingNightPrice;
 import vn.staynest.feature.cancellationpolicy.CancellationPolicy;
+import vn.staynest.feature.partneraccount.Partner;
+import vn.staynest.feature.property.Property;
+import vn.staynest.feature.rateplan.RatePlan;
+import vn.staynest.feature.roomtype.RoomType;
+import vn.staynest.feature.user.User;
 
 @Component
-public class BookingDraftFactory {
+class BookingDraftFactory {
     public BookingDraft create(User actor, Property property, RoomType room, RatePlan rate, BookingCommand command,
             List<BookingNightPrice> prices, Instant now) {
         Objects.requireNonNull(command);
         Objects.requireNonNull(prices);
         Objects.requireNonNull(now);
-        now = now.truncatedTo(java.time.temporal.ChronoUnit.MICROS);
+        now = now.truncatedTo(ChronoUnit.MICROS);
         var request = command.request();
         if (actor == null || actor.getId() == null || actor.getStatus() != User.UserStatus.ACTIVE
                 || property == null || property.getId() == null
@@ -35,9 +42,6 @@ public class BookingDraftFactory {
                 || rate.getStatus() != RatePlan.RateStatus.ACTIVE || rate.getCancellationPolicy() == null
                 || rate.getCancellationPolicy().getStatus() != CancellationPolicy.PolicyStatus.ACTIVE) {
             throw invalid("Quan hệ hoặc trạng thái dữ liệu đặt phòng không hợp lệ");
-        }
-        if (request.promotionCode() != null) {
-            throw invalid("Coupon chưa được hỗ trợ ở bước Booking hiện tại");
         }
         if (request.adults() > (long) request.quantity() * room.getMaxAdults()
                 || request.children() > (long) request.quantity() * room.getMaxChildren()) {

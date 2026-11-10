@@ -16,7 +16,7 @@ import vn.staynest.exception.*;
 import vn.staynest.feature.booking.dto.*;
 import vn.staynest.feature.user.User;
 import vn.staynest.feature.property.Property;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.rateplan.RatePlan;
 import vn.staynest.support.JdbcTestHooks;
 import static org.junit.jupiter.api.Assertions.*;
@@ -55,7 +55,7 @@ class BookingCancellationIntegrationTest extends BookingReadIntegrationTest {
     }
 
     MockHttpServletRequestBuilder cancelAs(User user, Long id, String reason) {
-        return post("/api/v1/bookings/" + id + "/cancel")
+        return post("/api/v1/" + (user.getRole() == User.UserRole.ADMIN ? "admin" : "guest") + "/bookings/" + id + "/cancel")
                 .with(authentication(UsernamePasswordAuthenticationToken.authenticated(user.getEmail(), "test",
                         List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())))))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"" + reason + "\"}");
@@ -91,9 +91,9 @@ class BookingCancellationIntegrationTest extends BookingReadIntegrationTest {
         Long id = create("cancel-permissions", 1).booking().id();
         var wrong = namedUser("stranger@example.com", User.UserRole.GUEST);
         for (User viewer : List.of(wrong, owner())) {
-            mvc.perform(cancelAs(viewer, id, "No")).andExpect(status().isNotFound());
+            mvc.perform(cancelAs(viewer, id, "No")).andExpect(status().is(viewer.getRole() == User.UserRole.PARTNER ? 403 : 404));
         }
-        mvc.perform(post("/api/v1/bookings/" + id + "/cancel")
+        mvc.perform(post("/api/v1/admin/bookings/" + id + "/cancel")
                 .with(authentication(UsernamePasswordAuthenticationToken.authenticated(wrong.getEmail(), "test",
                         List.of(new SimpleGrantedAuthority("ROLE_ADMIN")))))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Fake admin\"}"))

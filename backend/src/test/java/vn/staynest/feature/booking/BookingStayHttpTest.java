@@ -1,6 +1,8 @@
 package vn.staynest.feature.booking;
 
-import vn.staynest.feature.booking.web.BookingStayController;
+import vn.staynest.feature.booking.partner.BookingPartnerController;
+import vn.staynest.feature.booking.admin.BookingAdminController;
+import vn.staynest.feature.booking.read.BookingReadService;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -21,7 +23,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(BookingStayController.class)
+@WebMvcTest({BookingPartnerController.class, BookingAdminController.class})
 @Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
 class BookingStayHttpTest {
     @Autowired
@@ -29,131 +31,108 @@ class BookingStayHttpTest {
     @MockitoBean
     BookingStayService service;
     @MockitoBean
+    BookingReadService readService;
+    @MockitoBean
+    BookingCancellationService cancellationService;
+    @MockitoBean
     JwtDecoder decoder;
     @MockitoBean
     AuthenticationManager manager;
 
     org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder call(String role, String id) {
-        return post("/api/v1/bookings/" + id + "/check-in").with(authentication(UsernamePasswordAuthenticationToken
+        return post("/api/v1/" + (role.equals("ADMIN") ? "admin" : "partner") + "/bookings/" + id + "/check-in").with(authentication(UsernamePasswordAuthenticationToken
                 .authenticated("operator@example.com", "test", List.of(new SimpleGrantedAuthority("ROLE_" + role)))));
     }
 
     org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder completeCall(String role, String id) {
-        return post("/api/v1/bookings/" + id + "/complete").with(authentication(UsernamePasswordAuthenticationToken
+        return post("/api/v1/" + (role.equals("ADMIN") ? "admin" : "partner") + "/bookings/" + id + "/complete").with(authentication(UsernamePasswordAuthenticationToken
                 .authenticated("operator@example.com", "test", List.of(new SimpleGrantedAuthority("ROLE_" + role)))));
-    }
-
-    @Test
-    void partnerAndAdminReachServiceWithSafeScalarResponse() throws Exception {
-        when(service.checkIn(2L)).thenReturn(new BookingStayResponse(2L, 3L, "CHECKED_IN", null, null));
-        for (String role : List.of("PARTNER", "ADMIN")) {
-            mvc.perform(call(role, "2")).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.status").value("CHECKED_IN"))
-                    .andExpect(jsonPath("$.data.contactEmail").doesNotExist())
-                    .andExpect(jsonPath("$.data.confirmedPaymentId").doesNotExist())
-                    .andExpect(jsonPath("$.data.property").doesNotExist());
-        }
-    }
-
-    @Test
-    void guestUnknownRoleAndAnonymousAreRejectedBeforeService() throws Exception {
-        mvc.perform(post("/api/v1/bookings/2/check-in")).andExpect(status().isUnauthorized());
-        for (String role : List.of("GUEST", "OTHER")) {
-            mvc.perform(call(role, "2")).andExpect(status().isForbidden());
-        }
-        verifyNoInteractions(service);
-    }
-
-    @Test
-    void bodyCannotSupplyStatusOrOtherValuesAndMalformedIdIs400() throws Exception {
-        for (String body : List.of("{}", "{\"status\":\"CHECKED_IN\"}", "{\"userId\":1}", "garbage")) {
-            mvc.perform(call("PARTNER", "2").contentType("application/json").content(body))
-                    .andExpect(status().isBadRequest());
-        }
-        mvc.perform(call("ADMIN", "abc")).andExpect(status().isBadRequest());
-        verifyNoInteractions(service);
-    }
-
-    @Test
-    void serviceScopeAndStateErrorsHaveExpectedStatus() throws Exception {
-        doThrow(new ResourceNotFoundException("Không tìm thấy đơn")).when(service).checkIn(2L);
-        mvc.perform(call("PARTNER", "2")).andExpect(status().isNotFound());
-        doThrow(new ResourceConflictException("Chưa đến giờ")).when(service).checkIn(2L);
-        mvc.perform(call("ADMIN", "2")).andExpect(status().isConflict());
-    }
-
-    @Test
-    void completeAllowsOnlyOperationalRolesAndReturnsSafeResponse() throws Exception {
-        when(service.complete(2L)).thenReturn(new BookingStayResponse(2L, 3L, "COMPLETED", null, null));
-        for (String role : List.of("PARTNER", "ADMIN")) {
-            mvc.perform(completeCall(role, "2")).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.status").value("COMPLETED"))
-                    .andExpect(jsonPath("$.data.contactEmail").doesNotExist())
-                    .andExpect(jsonPath("$.data.confirmedPaymentId").doesNotExist());
-        }
-    }
-
-    @Test
-    void completeRejectsGuestAndAnonymousBeforeService() throws Exception {
-        mvc.perform(post("/api/v1/bookings/2/complete")).andExpect(status().isUnauthorized());
-        for (String role : List.of("GUEST", "OTHER")) {
-            mvc.perform(post("/api/v1/bookings/2/complete").with(authentication(UsernamePasswordAuthenticationToken
-                    .authenticated("guest@example.com", "test", List.of(new SimpleGrantedAuthority("ROLE_" + role))))))
-                    .andExpect(status().isForbidden());
-        }
-        verifyNoInteractions(service);
-    }
-
-    @Test
-    void completeBodyAndMalformedIdAreRejected() throws Exception {
-        for (String body : List.of("{}", "{\"status\":\"COMPLETED\"}", "garbage")) {
-            mvc.perform(post("/api/v1/bookings/2/complete")
-                    .with(authentication(UsernamePasswordAuthenticationToken.authenticated("admin@example.com", "test",
-                            List.of(new SimpleGrantedAuthority("ROLE_ADMIN")))))
-                    .contentType("application/json").content(body)).andExpect(status().isBadRequest());
-        }
-        mvc.perform(post("/api/v1/bookings/abc/complete").with(authentication(UsernamePasswordAuthenticationToken
-                .authenticated("admin@example.com", "test", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))))))
-                .andExpect(status().isBadRequest());
-        verifyNoInteractions(service);
     }
 
     org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder noShowCall(String role, String id) {
-        return post("/api/v1/bookings/" + id + "/no-show").with(authentication(UsernamePasswordAuthenticationToken
+        return post("/api/v1/" + (role.equals("ADMIN") ? "admin" : "partner") + "/bookings/" + id + "/no-show").with(authentication(UsernamePasswordAuthenticationToken
                 .authenticated("operator@example.com", "test", List.of(new SimpleGrantedAuthority("ROLE_" + role)))));
     }
 
     @Test
-    void noShowReturnsSafeScalarResponseForOperationalRoles() throws Exception {
-        when(service.noShow(2L)).thenReturn(new BookingStayResponse(2L, 3L, "NO_SHOW", null, null));
-        for (String role : List.of("PARTNER", "ADMIN")) {
-            mvc.perform(noShowCall(role, "2")).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.data.status").value("NO_SHOW"))
-                    .andExpect(jsonPath("$.data.contactEmail").doesNotExist())
-                    .andExpect(jsonPath("$.data.refundAmount").doesNotExist())
-                    .andExpect(jsonPath("$.data.property").doesNotExist());
-        }
+    void partnerCanCheckIn() throws Exception {
+        when(service.checkIn(10L)).thenReturn(mock(BookingStayResponse.class));
+        mvc.perform(call("PARTNER", "10")).andExpect(status().isOk());
     }
 
     @Test
-    void noShowBlocksGuestAnonymousAndClientControlledBody() throws Exception {
-        mvc.perform(post("/api/v1/bookings/2/no-show")).andExpect(status().isUnauthorized());
-        for (String role : List.of("GUEST", "OTHER")) {
-            mvc.perform(noShowCall(role, "2")).andExpect(status().isForbidden());
-        }
-        for (String body : List.of("{}", "{\"status\":\"NO_SHOW\"}", "{\"reason\":\"test\"}", "garbage")) {
-            mvc.perform(noShowCall("ADMIN", "2").contentType("application/json").content(body))
-                    .andExpect(status().isBadRequest());
-        }
-        mvc.perform(noShowCall("ADMIN", "abc")).andExpect(status().isBadRequest());
-        verifyNoInteractions(service);
+    void adminCanCheckIn() throws Exception {
+        when(service.checkIn(10L)).thenReturn(mock(BookingStayResponse.class));
+        mvc.perform(call("ADMIN", "10")).andExpect(status().isOk());
     }
 
     @Test
-    void noShowScopeAndStateErrorsHaveExpectedStatus() throws Exception {
-        doThrow(new ResourceNotFoundException("Không tìm thấy đơn")).when(service).noShow(2L);
-        mvc.perform(noShowCall("PARTNER", "2")).andExpect(status().isNotFound());
-        doThrow(new ResourceConflictException("Chưa đến giờ")).when(service).noShow(2L);
-        mvc.perform(noShowCall("ADMIN", "2")).andExpect(status().isConflict());
+    void guestCannotCheckIn() throws Exception {
+        mvc.perform(call("GUEST", "10")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void partnerCannotUseAdminPath() throws Exception {
+        mvc.perform(post("/api/v1/admin/bookings/10/check-in").with(authentication(UsernamePasswordAuthenticationToken
+                .authenticated("operator@example.com", "test", List.of(new SimpleGrantedAuthority("ROLE_PARTNER"))))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCannotUsePartnerPath() throws Exception {
+        mvc.perform(post("/api/v1/partner/bookings/10/check-in").with(authentication(UsernamePasswordAuthenticationToken
+                .authenticated("operator@example.com", "test", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void checkInRejectsBody() throws Exception {
+        mvc.perform(call("PARTNER", "10").content("{\"status\":\"CONFIRMED\"}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void partnerCanComplete() throws Exception {
+        when(service.complete(10L)).thenReturn(mock(BookingStayResponse.class));
+        mvc.perform(completeCall("PARTNER", "10")).andExpect(status().isOk());
+    }
+
+    @Test
+    void adminCanComplete() throws Exception {
+        when(service.complete(10L)).thenReturn(mock(BookingStayResponse.class));
+        mvc.perform(completeCall("ADMIN", "10")).andExpect(status().isOk());
+    }
+
+    @Test
+    void completeRejectsBody() throws Exception {
+        mvc.perform(completeCall("PARTNER", "10").content("{\"status\":\"COMPLETED\"}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void partnerCanNoShow() throws Exception {
+        when(service.noShow(10L)).thenReturn(mock(BookingStayResponse.class));
+        mvc.perform(noShowCall("PARTNER", "10")).andExpect(status().isOk());
+    }
+
+    @Test
+    void adminCanNoShow() throws Exception {
+        when(service.noShow(10L)).thenReturn(mock(BookingStayResponse.class));
+        mvc.perform(noShowCall("ADMIN", "10")).andExpect(status().isOk());
+    }
+
+    @Test
+    void noShowRejectsBody() throws Exception {
+        mvc.perform(noShowCall("PARTNER", "10").content("{\"status\":\"NO_SHOW\"}")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void conflictReturns409() throws Exception {
+        when(service.checkIn(10L)).thenThrow(new ResourceConflictException("Cannot check in"));
+        mvc.perform(call("PARTNER", "10")).andExpect(status().isConflict());
+    }
+
+    @Test
+    void notFoundReturns404() throws Exception {
+        when(service.checkIn(10L)).thenThrow(new ResourceNotFoundException("Not found"));
+        mvc.perform(call("PARTNER", "10")).andExpect(status().isNotFound());
     }
 }

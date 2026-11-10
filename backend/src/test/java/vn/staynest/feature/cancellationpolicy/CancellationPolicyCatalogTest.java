@@ -11,13 +11,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CancellationPolicyCatalogTest {
     CancellationPolicyRepository policies;
-    CancellationPolicyCatalogServiceImpl service;
+    CancellationPolicyCatalogService service;
     CancellationPolicy policy;
 
     @BeforeEach
     void setup() {
         policies = mock(CancellationPolicyRepository.class);
-        service = new CancellationPolicyCatalogServiceImpl(policies);
+        service = new CancellationPolicyCatalogService(policies);
         policy = new CancellationPolicy();
         policy.setId(11L);
         policy.setName("Flexible");

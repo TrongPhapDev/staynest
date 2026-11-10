@@ -9,7 +9,7 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import vn.staynest.feature.roomtype.RoomType;
 import vn.staynest.feature.property.Property;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.cancellationpolicy.CancellationPolicy;
 
 public interface RatePlanRepository extends JpaRepository<RatePlan, Long> {

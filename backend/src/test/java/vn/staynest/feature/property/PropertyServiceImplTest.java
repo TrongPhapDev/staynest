@@ -15,8 +15,8 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import vn.staynest.exception.InvalidRequestException;
 import vn.staynest.exception.ResourceConflictException;
 import vn.staynest.exception.ResourceNotFoundException;
-import vn.staynest.feature.partner.Partner;
-import vn.staynest.feature.partner.PartnerRepository;
+import vn.staynest.feature.partneraccount.Partner;
+import vn.staynest.feature.partneraccount.PartnerRepository;
 import vn.staynest.feature.property.dto.CreatePropertyRequest;
 import vn.staynest.feature.user.User;
 import vn.staynest.feature.user.UserRepository;
@@ -32,9 +32,9 @@ class PropertyServiceImplTest {
     @Mock UserRepository users;
     @Mock SecurityUtil security;
     @Mock EntityManager entityManager;
-    PropertyServiceImpl service;
+    PropertyService service;
 
-    @BeforeEach void setup() { service = new PropertyServiceImpl(properties, partners, users, security, entityManager); }
+    @BeforeEach void setup() { service = new PropertyService(properties, partners, users, security, entityManager); }
 
     User user(long id, User.UserRole role, User.UserStatus status) {
         User u = new User(); u.setId(id); u.setRole(role); u.setStatus(status); return u;
@@ -229,9 +229,9 @@ class PropertyServiceImplTest {
                     () -> mock(jakarta.validation.Validator.class));
             context.scan("vn.staynest.feature.property");
             context.refresh();
-            assertTrue(context.containsBean("propertyServiceImpl"),
-                    "PropertyServiceImpl is not discovered by Spring; add @Service to the implementation");
-            assertInstanceOf(PropertyServiceImpl.class, context.getBean(PropertyService.class));
+            assertTrue(context.containsBean("propertyService"),
+                    "PropertyService is not discovered by Spring; add @Service to the implementation");
+            assertInstanceOf(PropertyService.class, context.getBean(PropertyService.class));
         }
     }
 }

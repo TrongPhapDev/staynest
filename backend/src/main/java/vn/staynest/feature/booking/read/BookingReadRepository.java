@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 import vn.staynest.dto.ResultPageDTO;
 import vn.staynest.feature.booking.dto.BookingSummaryResponse;
 import vn.staynest.feature.user.User;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 
 @Repository
 public class BookingReadRepository {
@@ -76,6 +76,22 @@ public class BookingReadRepository {
         if (query.view() == BookingListQuery.View.PROPERTY && actor.getRole() != User.UserRole.ADMIN) {
             clauses.add(cb.equal(root.get("property").get("partner").get("userId"), actor.getId()));
             clauses.add(cb.equal(root.get("property").get("partner").get("status"), Partner.PartnerStatus.ACTIVE));
+        }
+        if (query.arrival() != null) {
+            clauses.add(cb.equal(root.get("checkInDate"), query.arrival()));
+        }
+        if (query.departure() != null) {
+            clauses.add(cb.equal(root.get("checkOutDate"), query.departure()));
+        }
+        if (query.keyword() != null && !query.keyword().isBlank()) {
+            String keyword = query.keyword().trim().toLowerCase(java.util.Locale.ROOT);
+            String pattern = "%" + keyword.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%";
+            var name = cb.like(cb.lower(root.get("contactName")), pattern, '!');
+            if (keyword.matches("[0-9]{1,18}")) {
+                clauses.add(cb.or(name, cb.equal(root.get("id"), Long.parseLong(keyword))));
+            } else {
+                clauses.add(name);
+            }
         }
         var due = cb.and(cb.equal(root.get("status"), Booking.BookingStatus.PENDING),
                 cb.lessThanOrEqualTo(root.<Instant>get("expiresAt"), asOf));

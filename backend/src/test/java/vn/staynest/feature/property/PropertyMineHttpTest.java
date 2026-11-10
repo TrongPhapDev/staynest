@@ -1,6 +1,6 @@
 package vn.staynest.feature.property;
 
-import vn.staynest.feature.property.web.PropertyController;
+import vn.staynest.feature.property.partner.PropertyPartnerController;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -25,11 +25,12 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(PropertyController.class)
+@WebMvcTest(PropertyPartnerController.class)
 @Import({SecurityConfig.class,GlobalExceptionHandler.class,UploadProperties.class})
 class PropertyMineHttpTest {
-    static final String URL="/api/v1/properties/mine";
+    static final String URL="/api/v1/partner/properties/mine";
     @Autowired MockMvc mvc;
+    @MockitoBean PropertyLifecycleService lifecycleService;
     @MockitoBean PropertyService service;
     @MockitoBean JwtDecoder decoder;
     @MockitoBean AuthenticationManager authenticationManager;
@@ -37,6 +38,7 @@ class PropertyMineHttpTest {
         String token="mine-"+role;
         when(decoder.decode(token)).thenReturn(Jwt.withTokenValue(token).header("alg","HS256")
             .subject("actor@example.com").claim("role",role).build());
+        if (role.equals("ADMIN")) req.with(r -> { r.setRequestURI(r.getRequestURI().replace("/api/v1/partner/properties", "/api/v1/admin/properties")); return r; });
         return mvc.perform(req.header("Authorization","Bearer "+token));
     }
     PropertyResponse response(){return new PropertyResponse(19L,7L,"StayNest","HOMESTAY",null,

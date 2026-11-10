@@ -7,7 +7,7 @@ import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.repository.query.parser.PartTree;
 import vn.staynest.feature.user.User;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import vn.staynest.feature.roomtype.RoomType;
 import vn.staynest.feature.rateplan.RatePlan;
@@ -22,7 +22,7 @@ class BookingMappingTest {
                 .applySetting("hibernate.dialect", "org.hibernate.dialect.MySQLDialect")
                 .applySetting("hibernate.hbm2ddl.auto", "none").build();
         try {
-            var metadata = new MetadataSources(registry).addAnnotatedClass(User.class).addAnnotatedClass(Partner.class)
+            var metadata = new MetadataSources(registry).addAnnotatedClass(User.class).addAnnotatedClass(vn.staynest.feature.catalog.MediaAsset.class).addAnnotatedClass(vn.staynest.feature.catalog.PropertyImage.class).addAnnotatedClass(vn.staynest.feature.catalog.RoomImage.class).addAnnotatedClass(vn.staynest.feature.catalog.Amenity.class).addAnnotatedClass(vn.staynest.feature.promotion.Promotion.class).addAnnotatedClass(Partner.class)
                     .addAnnotatedClass(Property.class).addAnnotatedClass(RoomType.class)
                     .addAnnotatedClass(RatePlan.class)
                     .addAnnotatedClass(CancellationPolicy.class).addAnnotatedClass(Booking.class)
@@ -42,7 +42,7 @@ class BookingMappingTest {
             }
             for (var type : List.of(Booking.class, BookingDetail.class, BookingPolicySnapshot.class)) {
                 var table = metadata.getEntityBinding(type.getName()).getTable();
-                assertEquals(type == BookingPolicySnapshot.class ? 2 : 3, table.getForeignKeys().size());
+                assertEquals(type == BookingPolicySnapshot.class ? 2 : type == Booking.class ? 4 : 3, table.getForeignKeys().size());
                 table.getForeignKeys().values().forEach(fk -> {
                     assertTrue(fk.getName().startsWith("fk_book"));
                     assertNotEquals("CASCADE", String.valueOf(fk.getOnDeleteAction()));
@@ -72,7 +72,7 @@ class BookingMappingTest {
                             assertFalse(column.updatable());
                         }
                     } else {
-                        assertFalse(field.getAnnotation(JoinColumn.class).nullable());
+                        assertEquals(field.getName().equals("promotion"),field.getAnnotation(JoinColumn.class).nullable());
                         assertFalse(field.getAnnotation(JoinColumn.class).updatable());
                     }
                 }

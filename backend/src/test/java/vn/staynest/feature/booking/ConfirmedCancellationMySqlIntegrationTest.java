@@ -126,7 +126,7 @@ class ConfirmedCancellationMySqlIntegrationTest extends PaymentResultMySqlIntegr
     void ownerAndLockedActorRulesStillApplyToConfirmed() throws Exception {
         Long id = order("confirmed-owner");
         var p = paid(id);
-        mvc.perform(cancelAs(owner(), id, "Not my booking")).andExpect(status().isNotFound());
+        mvc.perform(cancelAs(owner(), id, "Not my booking")).andExpect(status().isForbidden());
         tx.executeWithoutResult(s -> em.find(User.class, actor.getId()).setStatus(User.UserStatus.LOCKED));
         mvc.perform(cancelAs(actor, id, "Locked")).andExpect(status().isForbidden());
         confirmed(id, p);

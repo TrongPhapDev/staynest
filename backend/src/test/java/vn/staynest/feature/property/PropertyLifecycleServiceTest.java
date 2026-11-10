@@ -9,7 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import vn.staynest.exception.*;
-import vn.staynest.feature.partner.*;
+import vn.staynest.feature.partneraccount.*;
 import vn.staynest.feature.property.dto.UpdatePropertyRequest;
 import vn.staynest.feature.user.*;
 import vn.staynest.security.SecurityUtil;
@@ -23,7 +23,7 @@ class PropertyLifecycleServiceTest {
     UserRepository users;
     EntityManager em;
     SecurityUtil security;
-    PropertyLifecycleServiceImpl service;
+    PropertyLifecycleService service;
     User actor;
     Partner partner;
     Property property;
@@ -33,7 +33,7 @@ class PropertyLifecycleServiceTest {
     @BeforeEach void setup() {
         properties = mock(PropertyRepository.class); partners = mock(PartnerRepository.class);
         users = mock(UserRepository.class); security = mock(SecurityUtil.class); em = mock(EntityManager.class);
-        service = new PropertyLifecycleServiceImpl(properties, partners, users, security, em, FACTORY.getValidator());
+        service = new PropertyLifecycleService(properties, partners, users, security, em, FACTORY.getValidator());
         actor = new User(); actor.setId(2L); actor.setRole(User.UserRole.PARTNER); actor.setStatus(User.UserStatus.ACTIVE);
         partner = new Partner(); partner.setId(7L); partner.setUserId(2L); partner.setStatus(Partner.PartnerStatus.ACTIVE);
         property = new Property(); property.setId(19L); property.setPartner(partner);
@@ -149,7 +149,7 @@ class PropertyLifecycleServiceTest {
     @Test void pendingDraftCanBeDeletedAndFlushed() {
         service.delete(19L); var order = inOrder(properties);
         order.verify(properties).delete(property); order.verify(properties).flush();
-        verify(partners, never()).delete(any()); verify(users, never()).delete(any());
+        verify(partners, never()).delete(any()); verify(users, never()).delete(any(vn.staynest.feature.user.User.class));
     }
 
     @Test void rejectedUnpublishedDraftCanBeDeleted() {

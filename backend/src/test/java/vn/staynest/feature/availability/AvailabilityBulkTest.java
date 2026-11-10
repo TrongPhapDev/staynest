@@ -16,7 +16,7 @@ import org.springframework.transaction.*;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import vn.staynest.exception.*;
 import vn.staynest.feature.availability.dto.*;
-import vn.staynest.feature.partner.*;
+import vn.staynest.feature.partneraccount.*;
 import vn.staynest.feature.property.*;
 import vn.staynest.feature.roomtype.*;
 import vn.staynest.feature.user.*;
@@ -28,7 +28,7 @@ class AvailabilityBulkTest {
     static final LocalDate DAY=LocalDate.of(2026,10,29);
     static final jakarta.validation.ValidatorFactory FACTORY=Validation.buildDefaultValidatorFactory();
     RoomAvailabilityRepository inventory;RoomTypeRepository rooms;PropertyRepository properties;PartnerRepository partners;
-    UserRepository users;SecurityUtil security;EntityManager em;AvailabilityServiceImpl service;Clock clock;
+    UserRepository users;SecurityUtil security;EntityManager em;AvailabilityService service;Clock clock;
     User actor;Partner partner;Property property;RoomType room;
     Map<LocalDate,RoomAvailability> rows;
     @AfterAll static void closeValidator(){FACTORY.close();}
@@ -48,7 +48,7 @@ class AvailabilityBulkTest {
         when(inventory.save(any())).thenAnswer(call->{RoomAvailability row=call.getArgument(0);ReflectionTestUtils.setField(row,"id",100L+row.getStayDate().getDayOfMonth());
             ReflectionTestUtils.setField(row,"version",0L);row.onCreate();return row;});
     }
-    AvailabilityServiceImpl withClock(Clock clock){return new AvailabilityServiceImpl(inventory,rooms,properties,partners,users,security,em,FACTORY.getValidator(),clock);}
+    AvailabilityService withClock(Clock clock){return new AvailabilityService(inventory,rooms,properties,partners,users,security,em,FACTORY.getValidator(),clock);}
     BulkAvailabilityRequest.Item item(LocalDate day,int total,Long version){return new BulkAvailabilityRequest.Item(day,total,null,version);}
     BulkAvailabilityRequest request(BulkAvailabilityRequest.Item... items){return new BulkAvailabilityRequest(31L,List.of(items));}
     RoomAvailability existing(LocalDate day){

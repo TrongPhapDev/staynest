@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.repository.query.parser.PartTree;
 import vn.staynest.feature.roomtype.RoomType;
 import vn.staynest.feature.property.Property;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.user.User;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,7 +23,7 @@ class AvailabilityMappingTest {
         try {
             var metadata = new MetadataSources(registry).addAnnotatedClass(RoomAvailability.class)
                     .addAnnotatedClass(RoomType.class)
-                    .addAnnotatedClass(Property.class).addAnnotatedClass(Partner.class).addAnnotatedClass(User.class)
+                    .addAnnotatedClass(Property.class).addAnnotatedClass(Partner.class).addAnnotatedClass(User.class).addAnnotatedClass(vn.staynest.feature.catalog.MediaAsset.class).addAnnotatedClass(vn.staynest.feature.catalog.PropertyImage.class).addAnnotatedClass(vn.staynest.feature.catalog.RoomImage.class).addAnnotatedClass(vn.staynest.feature.catalog.Amenity.class).addAnnotatedClass(vn.staynest.feature.promotion.Promotion.class)
                     .buildMetadata();
             var table = metadata.getEntityBinding(RoomAvailability.class.getName()).getTable();
             assertEquals("room_availability", table.getName());

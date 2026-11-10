@@ -1,6 +1,6 @@
 package vn.staynest.feature.stats;
 
-import vn.staynest.feature.stats.web.AdminStatsController;
+import vn.staynest.feature.stats.admin.StatsAdminController;
 
 import java.math.BigDecimal;
 import java.util.*;
@@ -21,7 +21,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(AdminStatsController.class)
+@WebMvcTest(StatsAdminController.class)
 @Import({SecurityConfig.class,GlobalExceptionHandler.class,UploadProperties.class})
 class AdminStatsHttpTest {
     @Autowired MockMvc mvc;

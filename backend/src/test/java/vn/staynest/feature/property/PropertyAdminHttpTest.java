@@ -1,6 +1,6 @@
 package vn.staynest.feature.property;
 
-import vn.staynest.feature.property.web.PropertyAdminController;
+import vn.staynest.feature.property.admin.PropertyAdminController;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -42,6 +42,7 @@ class PropertyAdminHttpTest {
         String token = "moderation-" + role;
         when(decoder.decode(token)).thenReturn(Jwt.withTokenValue(token).header("alg", "HS256")
                 .subject("admin@example.com").claim("role", role).build());
+        if (role.equals("ADMIN")) request.with(r -> { r.setRequestURI(r.getRequestURI().replace("/api/v1/partner/properties", "/api/v1/admin/properties")); return r; });
         return mvc.perform(request.header("Authorization", "Bearer " + token));
     }
 

@@ -14,7 +14,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import vn.staynest.feature.user.User;
 import vn.staynest.feature.property.Property;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.roomtype.RoomType;
 import vn.staynest.feature.rateplan.RatePlan;
 import vn.staynest.feature.booking.dto.*;
@@ -48,6 +48,10 @@ class BookingReadIntegrationTest extends BookingControllerIntegrationTest {
     }
 
     MockHttpServletRequestBuilder getAs(User user, String path) {
+        if (path.startsWith("/api/v1/guest/payments/") || path.matches("/api/v1/guest/bookings/[0-9]+"))
+            path = path.replace("/api/v1/guest/", "/api/v1/" + user.getRole().name().toLowerCase() + "/");
+        if (user.getRole() == User.UserRole.ADMIN) path = path.replace("/api/v1/partner/", "/api/v1/admin/");
+        if (path.equals("/api/v1/guest/bookings")) path = "/api/v1/admin/bookings";
         return get(path).with(authentication(UsernamePasswordAuthenticationToken.authenticated(user.getEmail(), "test",
                 List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())))));
     }
@@ -126,7 +130,7 @@ class BookingReadIntegrationTest extends BookingControllerIntegrationTest {
         assertEquals(first.booking().id(), my(actor, null, 1, 1).content().getFirst().id());
         assertEquals(1, my(actor, Booking.BookingStatus.PENDING, 0, 10).meta().totalElements());
         assertEquals(1, my(actor, Booking.BookingStatus.CONFIRMED, 0, 10).meta().totalElements());
-        mvc.perform(getAs(actor, "/api/v1/bookings/my").param("userId", other.getId().toString()))
+        mvc.perform(getAs(actor, "/api/v1/guest/bookings/my").param("userId", other.getId().toString()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.meta.totalElements").value(2));
     }
 
@@ -134,8 +138,8 @@ class BookingReadIntegrationTest extends BookingControllerIntegrationTest {
     void allListsOmitContactAndInternalFields() throws Exception {
         open(3);
         create("private-summary", 1);
-        for (var request : List.of(getAs(actor, "/api/v1/bookings/my"),
-                getAs(owner(), "/api/v1/bookings/property/" + property.getId()), getAs(admin(), "/api/v1/bookings"))) {
+        for (var request : List.of(getAs(actor, "/api/v1/guest/bookings/my"),
+                getAs(owner(), "/api/v1/partner/bookings/property/" + property.getId()), getAs(admin(), "/api/v1/guest/bookings"))) {
             mvc.perform(request).andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.content[0].contactName").doesNotExist())
                     .andExpect(jsonPath("$.data.content[0].contactEmail").doesNotExist())
@@ -152,13 +156,13 @@ class BookingReadIntegrationTest extends BookingControllerIntegrationTest {
         Long id = create("detail", 1).booking().id();
         for (User viewer : List.of(actor, owner(), admin())) {
             assertEquals(id, view(viewer, id).id());
-            mvc.perform(getAs(viewer, "/api/v1/bookings/" + id)).andExpect(status().isOk())
+            mvc.perform(getAs(viewer, "/api/v1/guest/bookings/" + id)).andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.contactEmail").value("guest@example.com"));
         }
         for (User wrong : List.of(namedUser("wrong-guest@example.com", User.UserRole.GUEST),
                 namedUser("wrong-partner@example.com", User.UserRole.PARTNER))) {
             assertThrows(ResourceNotFoundException.class, () -> view(wrong, id));
-            mvc.perform(getAs(wrong, "/api/v1/bookings/" + id)).andExpect(status().isNotFound());
+            mvc.perform(getAs(wrong, "/api/v1/guest/bookings/" + id)).andExpect(status().isNotFound());
         }
     }
 
@@ -179,8 +183,8 @@ class BookingReadIntegrationTest extends BookingControllerIntegrationTest {
         assertEquals(0,
                 as(admin(), () -> reads.all(Long.MAX_VALUE, null, 0, 10, "createdAt,desc")).meta().totalElements());
         assertEquals(0, my(admin(), null, 0, 10).meta().totalElements(), "Admin /my still means own bookings");
-        mvc.perform(getAs(admin(), "/api/v1/bookings/property/" + Long.MAX_VALUE)).andExpect(status().isNotFound());
-        mvc.perform(getAs(actor, "/api/v1/bookings/property/" + property.getId())).andExpect(status().isForbidden());
+        mvc.perform(getAs(admin(), "/api/v1/partner/bookings/property/" + Long.MAX_VALUE)).andExpect(status().isNotFound());
+        mvc.perform(getAs(actor, "/api/v1/partner/bookings/property/" + property.getId())).andExpect(status().isForbidden());
     }
 
     @Test
@@ -206,17 +210,17 @@ class BookingReadIntegrationTest extends BookingControllerIntegrationTest {
     void staleAdminClaimAndLockedDatabaseUserCannotEscalate() throws Exception {
         open(3);
         Long id = create("role", 1).booking().id();
-        mvc.perform(get("/api/v1/bookings").with(authentication(UsernamePasswordAuthenticationToken
+        mvc.perform(get("/api/v1/admin/bookings").with(authentication(UsernamePasswordAuthenticationToken
                 .authenticated(actor.getEmail(), "test", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))))))
                 .andExpect(status().isForbidden());
         var victim = namedUser("victim@example.com", User.UserRole.GUEST);
         Long privateId = as(victim, () -> bookingService.create(request(1), "victim-private")).booking().id();
-        mvc.perform(get("/api/v1/bookings/" + privateId).with(authentication(UsernamePasswordAuthenticationToken
+        mvc.perform(get("/api/v1/admin/bookings/" + privateId).with(authentication(UsernamePasswordAuthenticationToken
                 .authenticated(actor.getEmail(), "test", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))))))
                 .andExpect(status().isNotFound());
         tx.executeWithoutResult(s -> em.find(User.class, actor.getId()).setStatus(User.UserStatus.LOCKED));
-        mvc.perform(getAs(actor, "/api/v1/bookings/my")).andExpect(status().isForbidden());
-        mvc.perform(getAs(actor, "/api/v1/bookings/" + id)).andExpect(status().isForbidden());
+        mvc.perform(getAs(actor, "/api/v1/guest/bookings/my")).andExpect(status().isForbidden());
+        mvc.perform(getAs(actor, "/api/v1/guest/bookings/" + id)).andExpect(status().isForbidden());
     }
 
     @Test
@@ -369,9 +373,9 @@ class BookingReadIntegrationTest extends BookingControllerIntegrationTest {
                 case "size" -> "51";
                 default -> "-1";
             };
-            mvc.perform(getAs(actor, "/api/v1/bookings/my").param(key, value)).andExpect(status().isBadRequest());
+            mvc.perform(getAs(actor, "/api/v1/guest/bookings/my").param(key, value)).andExpect(status().isBadRequest());
         }
-        mvc.perform(getAs(actor, "/api/v1/bookings/0")).andExpect(status().isBadRequest());
-        mvc.perform(getAs(actor, "/api/v1/bookings/" + Long.MAX_VALUE)).andExpect(status().isNotFound());
+        mvc.perform(getAs(actor, "/api/v1/guest/bookings/0")).andExpect(status().isBadRequest());
+        mvc.perform(getAs(actor, "/api/v1/guest/bookings/" + Long.MAX_VALUE)).andExpect(status().isNotFound());
     }
 }

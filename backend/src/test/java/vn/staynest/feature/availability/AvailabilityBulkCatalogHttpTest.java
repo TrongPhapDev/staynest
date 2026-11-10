@@ -1,7 +1,7 @@
 package vn.staynest.feature.availability;
 
-import vn.staynest.feature.availability.web.AvailabilityCatalogController;
-import vn.staynest.feature.availability.web.AvailabilityController;
+import vn.staynest.feature.availability.catalog.AvailabilityPublicController;
+import vn.staynest.feature.availability.partner.AvailabilityPartnerController;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -26,10 +26,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({ AvailabilityController.class, AvailabilityCatalogController.class })
+@WebMvcTest({ AvailabilityPartnerController.class, AvailabilityPublicController.class })
 @Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
 class AvailabilityBulkCatalogHttpTest {
-    static final String URL = "/api/v1/availability";
+    static final String URL = "/api/v1/public/availability";
     static final String ITEM = "{\"stayDate\":\"2026-10-29\",\"totalRooms\":5,\"priceOverride\":null,\"expectedVersion\":null}";
     static final String FORM = "{\"roomTypeId\":31,\"items\":[" + ITEM + "]}";
     @Autowired
@@ -47,6 +47,7 @@ class AvailabilityBulkCatalogHttpTest {
         String token = "bulk-" + role;
         when(decoder.decode(token)).thenReturn(Jwt.withTokenValue(token).header("alg", "HS256")
                 .subject("owner@example.com").claim("role", role).build());
+        if (role.equals("ADMIN")) request.with(r -> { r.setRequestURI(r.getRequestURI().replace("/api/v1/partner/", "/api/v1/admin/")); return r; });
         return mvc.perform(request.header("Authorization", "Bearer " + token));
     }
 
@@ -85,8 +86,8 @@ class AvailabilityBulkCatalogHttpTest {
 
     @Test
     void mineRemainsPrivateAlongsidePublicCalendar() throws Exception {
-        mvc.perform(get(URL + "/mine")).andExpect(status().isUnauthorized());
-        asRole(get(URL + "/mine"), "GUEST").andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/partner/availability/mine")).andExpect(status().isUnauthorized());
+        asRole(get("/api/v1/partner/availability/mine"), "GUEST").andExpect(status().isForbidden());
         verifyNoInteractions(service, catalog);
     }
 
@@ -96,7 +97,7 @@ class AvailabilityBulkCatalogHttpTest {
                 List.of(new BulkAvailabilityRequest.Item(LocalDate.of(2026, 10, 29), 5, null, null)));
         when(service.bulk(expected)).thenReturn(List
                 .of(new AvailabilityResponse(101L, 31L, LocalDate.of(2026, 10, 29), 5, 5, 0, null, 0L, null, null)));
-        asRole(put(URL + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM), "PARTNER")
+        asRole(put("/api/v1/partner/availability" + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM), "PARTNER")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].totalRooms").value(5)).andExpect(jsonPath("$.data[0].version").value(0));
         verify(service).bulk(expected);
@@ -104,11 +105,11 @@ class AvailabilityBulkCatalogHttpTest {
 
     @Test
     void adminMayBulkButGuestAndAnonymousCannot() throws Exception {
-        asRole(put(URL + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM), "ADMIN")
+        asRole(put("/api/v1/partner/availability" + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM), "ADMIN")
                 .andExpect(status().isOk());
-        mvc.perform(put(URL + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM))
+        mvc.perform(put("/api/v1/partner/availability" + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM))
                 .andExpect(status().isUnauthorized());
-        asRole(put(URL + "/bulk").contentType(MediaType.APPLICATION_JSON).content("{"), "GUEST")
+        asRole(put("/api/v1/partner/availability" + "/bulk").contentType(MediaType.APPLICATION_JSON).content("{"), "GUEST")
                 .andExpect(status().isForbidden());
     }
 
@@ -117,7 +118,7 @@ class AvailabilityBulkCatalogHttpTest {
         for (String bad : List.of(FORM.replace("\"stayDate\":", "\"roomsAvailable\":999,\"stayDate\":"),
                 FORM.replace("\"stayDate\":", "\"version\":3,\"stayDate\":"),
                 FORM.replace("\"roomTypeId\":31,", "\"roomTypeId\":31,\"unknown\":1,"))) {
-            asRole(put(URL + "/bulk").contentType(MediaType.APPLICATION_JSON).content(bad), "PARTNER")
+            asRole(put("/api/v1/partner/availability" + "/bulk").contentType(MediaType.APPLICATION_JSON).content(bad), "PARTNER")
                     .andExpect(status().isBadRequest());
         }
         verifyNoInteractions(service);
@@ -130,7 +131,7 @@ class AvailabilityBulkCatalogHttpTest {
                 FORM.replace("\"expectedVersion\":null", "\"expectedVersion\":-1"),
                 FORM.replace("\"priceOverride\":null", "\"priceOverride\":1.5"),
                 "{\"roomTypeId\":31,\"items\":[" + String.join(",", java.util.Collections.nCopies(91, ITEM)) + "]}")) {
-            asRole(put(URL + "/bulk").contentType(MediaType.APPLICATION_JSON).content(bad), "PARTNER")
+            asRole(put("/api/v1/partner/availability" + "/bulk").contentType(MediaType.APPLICATION_JSON).content(bad), "PARTNER")
                     .andExpect(status().isBadRequest());
         }
         verifyNoInteractions(service);
@@ -139,11 +140,11 @@ class AvailabilityBulkCatalogHttpTest {
     @Test
     void duplicateDateService400AndStale409HaveNoSqlCause() throws Exception {
         when(service.bulk(any())).thenThrow(new InvalidRequestException("Trùng ngày"));
-        asRole(put(URL + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM), "PARTNER")
+        asRole(put("/api/v1/partner/availability" + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM), "PARTNER")
                 .andExpect(status().isBadRequest());
         doThrow(new ResourceConflictException("Hãy tải lại", new RuntimeException("secret SQL"))).when(service)
                 .bulk(any());
-        asRole(put(URL + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM), "PARTNER")
+        asRole(put("/api/v1/partner/availability" + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM), "PARTNER")
                 .andExpect(status().isConflict())
                 .andExpect(content()
                         .string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("secret SQL"))));
@@ -152,7 +153,7 @@ class AvailabilityBulkCatalogHttpTest {
     @Test
     void wrongOwnerBulk404AndInvalidPublicRange400() throws Exception {
         when(service.bulk(any())).thenThrow(new ResourceNotFoundException("Không tìm thấy loại phòng"));
-        asRole(put(URL + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM), "PARTNER")
+        asRole(put("/api/v1/partner/availability" + "/bulk").contentType(MediaType.APPLICATION_JSON).content(FORM), "PARTNER")
                 .andExpect(status().isNotFound());
         when(catalog.list(any(), any(), any())).thenThrow(new InvalidRequestException("Range sai"));
         mvc.perform(get(URL).param("roomTypeId", "31").param("from", "2026-10-29").param("to", "2026-10-29"))

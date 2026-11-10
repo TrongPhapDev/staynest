@@ -1,6 +1,6 @@
 package vn.staynest.feature.payment;
 
-import vn.staynest.feature.payment.web.PaymentHistoryController;
+import vn.staynest.feature.payment.guest.PaymentHistoryGuestController;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -24,7 +24,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(PaymentHistoryController.class)
+@WebMvcTest(PaymentHistoryGuestController.class)
 @Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
 class PaymentHistoryHttpTest {
     @Autowired
@@ -37,7 +37,7 @@ class PaymentHistoryHttpTest {
     AuthenticationManager manager;
 
     MockHttpServletRequestBuilder call(String role) {
-        return get("/api/v1/payments/booking/7").with(authentication(UsernamePasswordAuthenticationToken
+        return get("/api/v1/" + role.toLowerCase() + "/payments/booking/7").with(authentication(UsernamePasswordAuthenticationToken
                 .authenticated("test@example.com", "test", List.of(new SimpleGrantedAuthority("ROLE_" + role)))));
     }
 
@@ -63,7 +63,7 @@ class PaymentHistoryHttpTest {
 
     @Test
     void anonymousAndUnknownRoleAreRejectedBeforeService() throws Exception {
-        mvc.perform(get("/api/v1/payments/booking/7")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/guest/payments/booking/7")).andExpect(status().isUnauthorized());
         mvc.perform(call("OTHER")).andExpect(status().isForbidden());
         verifyNoInteractions(service);
     }

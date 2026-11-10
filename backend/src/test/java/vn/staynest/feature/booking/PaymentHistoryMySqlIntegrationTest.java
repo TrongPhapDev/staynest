@@ -15,7 +15,7 @@ import vn.staynest.exception.*;
 import vn.staynest.feature.payment.*;
 import vn.staynest.feature.payment.dto.PaymentHistoryResponse;
 import vn.staynest.feature.user.User;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import vn.staynest.support.JdbcTestHooks;
 import static org.junit.jupiter.api.Assertions.*;
@@ -36,7 +36,7 @@ class PaymentHistoryMySqlIntegrationTest extends PaymentInitiationMySqlIntegrati
     }
 
     org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder historyHttp(User viewer, Long id) {
-        return getAs(viewer, "/api/v1/payments/booking/" + id);
+        return getAs(viewer, "/api/v1/guest/payments/booking/" + id);
     }
 
     @Test
@@ -102,7 +102,7 @@ class PaymentHistoryMySqlIntegrationTest extends PaymentInitiationMySqlIntegrati
     void staleAdminClaimAndLockedActorCannotReadOtherPaymentHistory() throws Exception {
         Long id = order("history-claims");
         var wrong = namedUser("old-admin-history@example.com", User.UserRole.GUEST);
-        mvc.perform(get("/api/v1/payments/booking/" + id).with(authentication(UsernamePasswordAuthenticationToken
+        mvc.perform(get("/api/v1/admin/payments/booking/" + id).with(authentication(UsernamePasswordAuthenticationToken
                 .authenticated(wrong.getEmail(), "test", List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))))))
                 .andExpect(status().isNotFound());
         tx.executeWithoutResult(s -> em.find(User.class, actor.getId()).setStatus(User.UserStatus.LOCKED));

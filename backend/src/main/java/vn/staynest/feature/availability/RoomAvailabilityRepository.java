@@ -8,7 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import vn.staynest.feature.roomtype.RoomType;
 import vn.staynest.feature.property.Property;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 
 public interface RoomAvailabilityRepository extends JpaRepository<RoomAvailability, Long> {
         @Lock(LockModeType.PESSIMISTIC_WRITE)

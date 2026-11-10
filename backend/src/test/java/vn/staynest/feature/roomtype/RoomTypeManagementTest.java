@@ -9,7 +9,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import vn.staynest.exception.*;
-import vn.staynest.feature.partner.*;
+import vn.staynest.feature.partneraccount.*;
 import vn.staynest.feature.property.*;
 import vn.staynest.feature.roomtype.dto.UpdateRoomTypeRequest;
 import vn.staynest.feature.user.*;
@@ -25,7 +25,7 @@ class RoomTypeManagementTest {
     UserRepository users;
     EntityManager em;
     SecurityUtil security;
-    RoomTypeServiceImpl service;
+    RoomTypeService service;
     User actor;
     Partner partner;
     Property property;
@@ -34,7 +34,7 @@ class RoomTypeManagementTest {
     @BeforeEach void setup() {
         rooms=mock(RoomTypeRepository.class); properties=mock(PropertyRepository.class); partners=mock(PartnerRepository.class);
         users=mock(UserRepository.class); em=mock(EntityManager.class); security=mock(SecurityUtil.class);
-        service=new RoomTypeServiceImpl(rooms,properties,partners,users,security,em,FACTORY.getValidator());
+        service=new RoomTypeService(rooms,properties,partners,users,security,em,FACTORY.getValidator());
         actor=new User(); actor.setId(2L); actor.setRole(User.UserRole.PARTNER); actor.setStatus(User.UserStatus.ACTIVE);
         partner=new Partner(); partner.setId(7L); partner.setUserId(2L); partner.setStatus(Partner.PartnerStatus.ACTIVE);
         property=new Property(); property.setId(19L); property.setPartner(partner); property.setStatus(Property.PropertyStatus.PENDING);
@@ -74,7 +74,7 @@ class RoomTypeManagementTest {
     }
     @Test void deletesInactiveUnreferencedRoomAndFlushesWithoutDeletingParents() {
         service.delete(31L); var order=inOrder(rooms); order.verify(rooms).delete(room); order.verify(rooms).flush();
-        verify(properties,never()).delete(any()); verify(partners,never()).delete(any()); verify(users,never()).delete(any());
+        verify(properties,never()).delete(any()); verify(partners,never()).delete(any()); verify(users,never()).delete(any(vn.staynest.feature.user.User.class));
     }
     @Test void activeRoomMustBeDeactivatedBeforeDelete() {
         room.setStatus(RoomType.RoomStatus.ACTIVE); assertThrows(ResourceConflictException.class,()->service.delete(31L));

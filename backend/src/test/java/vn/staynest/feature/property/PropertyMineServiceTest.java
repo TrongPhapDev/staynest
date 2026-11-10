@@ -18,8 +18,8 @@ import org.springframework.data.domain.Sort;
 import org.springframework.security.access.AccessDeniedException;
 import vn.staynest.exception.InvalidRequestException;
 import vn.staynest.exception.ResourceNotFoundException;
-import vn.staynest.feature.partner.Partner;
-import vn.staynest.feature.partner.PartnerRepository;
+import vn.staynest.feature.partneraccount.Partner;
+import vn.staynest.feature.partneraccount.PartnerRepository;
 import vn.staynest.feature.user.User;
 import vn.staynest.feature.user.UserRepository;
 import vn.staynest.security.SecurityUtil;
@@ -33,9 +33,9 @@ class PropertyMineServiceTest {
     @Mock UserRepository users;
     @Mock SecurityUtil security;
     @Mock EntityManager em;
-    PropertyServiceImpl service;
+    PropertyService service;
 
-    @BeforeEach void setup() {service=new PropertyServiceImpl(properties,partners,users,security,em);}
+    @BeforeEach void setup() {service=new PropertyService(properties,partners,users,security,em);}
     @AfterEach void noWritesOrWriteLocks() {
         verify(properties,never()).save(any());
         verify(properties,never()).saveAndFlush(any());

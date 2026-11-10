@@ -8,7 +8,7 @@ import org.springframework.stereotype.Component;
 import vn.staynest.security.SecurityUtil;
 import vn.staynest.feature.user.*;
 import vn.staynest.feature.property.*;
-import vn.staynest.feature.partner.*;
+import vn.staynest.feature.partneraccount.*;
 import vn.staynest.exception.ResourceNotFoundException;
 
 @Component
@@ -78,7 +78,7 @@ public class BookingReadAccess {
         }
     }
 
-    ResourceNotFoundException notFound() {
+    public ResourceNotFoundException notFound() {
         return new ResourceNotFoundException("Không tìm thấy đơn hoặc cơ sở trong phạm vi truy cập");
     }
 }

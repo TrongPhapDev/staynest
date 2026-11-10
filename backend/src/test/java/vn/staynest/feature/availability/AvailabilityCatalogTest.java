@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.*;
 import vn.staynest.exception.*;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import vn.staynest.feature.roomtype.*;
 import static org.mockito.Mockito.*;
@@ -16,14 +16,14 @@ class AvailabilityCatalogTest {
     static final LocalDate DAY = LocalDate.of(2026, 10, 29);
     RoomAvailabilityRepository inventory;
     RoomTypeRepository rooms;
-    AvailabilityCatalogServiceImpl service;
+    AvailabilityCatalogService service;
     RoomType room;
 
     @BeforeEach
     void setup() {
         inventory = mock(RoomAvailabilityRepository.class);
         rooms = mock(RoomTypeRepository.class);
-        service = new AvailabilityCatalogServiceImpl(inventory, rooms,
+        service = new AvailabilityCatalogService(inventory, rooms,
                 Clock.fixed(Instant.parse("2026-10-28T03:00:00Z"), ZoneOffset.UTC));
         room = new RoomType();
         room.setId(31L);
@@ -112,7 +112,7 @@ class AvailabilityCatalogTest {
 
     @Test
     void dayBoundaryUsesVietnamNotUtc() {
-        service = new AvailabilityCatalogServiceImpl(inventory, rooms,
+        service = new AvailabilityCatalogService(inventory, rooms,
                 Clock.fixed(Instant.parse("2026-10-28T18:00:00Z"), ZoneOffset.UTC));
         assertThrows(InvalidRequestException.class, () -> service.list(31L, DAY.minusDays(1), DAY));
         verifyNoInteractions(rooms, inventory);

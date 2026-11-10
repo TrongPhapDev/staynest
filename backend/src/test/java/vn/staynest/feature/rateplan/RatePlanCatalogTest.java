@@ -7,16 +7,16 @@ import org.junit.jupiter.api.*;
 import org.springframework.data.domain.*;
 import vn.staynest.exception.*;
 import vn.staynest.feature.cancellationpolicy.CancellationPolicy;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import vn.staynest.feature.roomtype.*;
 import static org.mockito.Mockito.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RatePlanCatalogTest {
-    RatePlanRepository plans;RoomTypeRepository rooms;RatePlanCatalogServiceImpl service;RoomType room;RatePlan plan;
+    RatePlanRepository plans;RoomTypeRepository rooms;RatePlanCatalogService service;RoomType room;RatePlan plan;
     @BeforeEach void setup(){
-        plans=mock(RatePlanRepository.class);rooms=mock(RoomTypeRepository.class);service=new RatePlanCatalogServiceImpl(plans,rooms);
+        plans=mock(RatePlanRepository.class);rooms=mock(RoomTypeRepository.class);service=new RatePlanCatalogService(plans,rooms);
         room=new RoomType();room.setId(31L);room.setBasePrice(new BigDecimal("500000"));
         var policy=new CancellationPolicy();policy.setId(11L);policy.setName("Flexible");policy.setFreeCancelBeforeHours(24);policy.setPenaltyPercent(new BigDecimal("50.00"));
         plan=new RatePlan();plan.setId(41L);plan.setName("Saver");plan.setRoomType(room);plan.setCancellationPolicy(policy);plan.setPriceModifierPercent(new BigDecimal("-10.00"));

@@ -1,6 +1,6 @@
 package vn.staynest.feature.roomtype;
 
-import vn.staynest.feature.roomtype.web.RoomTypeController;
+import vn.staynest.feature.roomtype.partner.RoomTypePartnerController;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -25,10 +25,10 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(RoomTypeController.class)
+@WebMvcTest(RoomTypePartnerController.class)
 @Import({SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class})
 class RoomTypeHttpTest {
-    static final String URL = "/api/v1/room-types";
+    static final String URL = "/api/v1/partner/room-types";
     static final String FORM = """
         {"propertyId":19,"name":"Double room","description":null,"maxAdults":2,"maxChildren":0,
          "basePrice":500000,"status":"ACTIVE"}
@@ -42,6 +42,7 @@ class RoomTypeHttpTest {
         String token = "room-" + role;
         when(decoder.decode(token)).thenReturn(Jwt.withTokenValue(token).header("alg", "HS256")
                 .subject("partner@example.com").claim("role", role).build());
+        if (role.equals("ADMIN")) request.with(r -> { r.setRequestURI(r.getRequestURI().replace("/api/v1/partner/", "/api/v1/admin/")); return r; });
         return mvc.perform(request.header("Authorization", "Bearer " + token));
     }
     RoomTypeResponse response() {

@@ -1,6 +1,6 @@
 package vn.staynest.feature.property;
 
-import vn.staynest.feature.property.web.PropertyLifecycleController;
+import vn.staynest.feature.property.partner.PropertyPartnerController;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -23,15 +23,16 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(PropertyLifecycleController.class)
+@WebMvcTest(PropertyPartnerController.class)
 @Import({SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class})
 class PropertyLifecycleHttpTest {
-    static final String URL = "/api/v1/properties/19";
+    static final String URL = "/api/v1/partner/properties/19";
     static final String FORM = """
         {"name":"StayNest","propertyType":"HOMESTAY","city":"Da Lat","address":"12 Example",
          "starRating":null,"latitude":null,"longitude":null,"description":null}
         """;
     @Autowired MockMvc mvc;
+    @MockitoBean PropertyService propertyService;
     @MockitoBean PropertyLifecycleService service;
     @MockitoBean JwtDecoder decoder;
     @MockitoBean AuthenticationManager authenticationManager;
@@ -40,6 +41,7 @@ class PropertyLifecycleHttpTest {
         String token = "lifecycle-" + role;
         when(decoder.decode(token)).thenReturn(Jwt.withTokenValue(token).header("alg", "HS256")
                 .subject("partner@example.com").claim("role", role).build());
+        if (role.equals("ADMIN")) request.with(r -> { r.setRequestURI(r.getRequestURI().replace("/api/v1/partner/properties", "/api/v1/admin/properties")); return r; });
         return mvc.perform(request.header("Authorization", "Bearer " + token));
     }
 
@@ -142,7 +144,7 @@ class PropertyLifecycleHttpTest {
     }
 
     @Test void invalidPathTypeIs400() throws Exception {
-        asRole(post("/api/v1/properties/no-number/submit"), "PARTNER").andExpect(status().isBadRequest());
+        asRole(post("/api/v1/partner/properties/no-number/submit"), "PARTNER").andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }
 }

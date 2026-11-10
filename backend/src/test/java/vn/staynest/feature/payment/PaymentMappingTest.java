@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.repository.query.parser.PartTree;
 import vn.staynest.feature.booking.Booking;
 import vn.staynest.feature.user.User;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.Property;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,7 +20,7 @@ class PaymentMappingTest {
                 .applySetting("hibernate.dialect", "org.hibernate.dialect.MySQLDialect")
                 .applySetting("hibernate.hbm2ddl.auto", "none").build();
         try {
-            var metadata = new MetadataSources(registry).addAnnotatedClass(User.class).addAnnotatedClass(Partner.class)
+            var metadata = new MetadataSources(registry).addAnnotatedClass(User.class).addAnnotatedClass(vn.staynest.feature.catalog.MediaAsset.class).addAnnotatedClass(vn.staynest.feature.catalog.PropertyImage.class).addAnnotatedClass(vn.staynest.feature.catalog.RoomImage.class).addAnnotatedClass(vn.staynest.feature.roomtype.RoomType.class).addAnnotatedClass(vn.staynest.feature.catalog.Amenity.class).addAnnotatedClass(vn.staynest.feature.promotion.Promotion.class).addAnnotatedClass(Partner.class)
                     .addAnnotatedClass(Property.class)
                     .addAnnotatedClass(Booking.class).addAnnotatedClass(Payment.class).buildMetadata();
             var table = metadata.getEntityBinding(Payment.class.getName()).getTable();

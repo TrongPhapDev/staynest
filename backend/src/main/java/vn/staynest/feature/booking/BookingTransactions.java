@@ -1,24 +1,30 @@
 package vn.staynest.feature.booking;
 
-import java.time.*;
-import java.util.*;
 import jakarta.persistence.EntityManager;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.*;
 import vn.staynest.exception.*;
-import vn.staynest.security.SecurityUtil;
-import vn.staynest.feature.booking.dto.BookingResponse;
 import vn.staynest.feature.availability.*;
-import vn.staynest.feature.user.*;
-import vn.staynest.feature.partner.*;
+import vn.staynest.feature.booking.dto.*;
+import vn.staynest.feature.cancellationpolicy.CancellationPolicyRepository;
+import vn.staynest.feature.partneraccount.*;
+import vn.staynest.feature.payment.BookingPaymentConfirmed;
+import vn.staynest.feature.promotion.PromotionService;
 import vn.staynest.feature.property.*;
-import vn.staynest.feature.roomtype.*;
 import vn.staynest.feature.rateplan.*;
-import vn.staynest.feature.cancellationpolicy.*;
+import vn.staynest.feature.roomtype.*;
+import vn.staynest.feature.user.*;
+import vn.staynest.security.SecurityUtil;
 
 @Service
-public class BookingTransactions {
+class BookingTransactions {
     private final UserRepository users;
     private final PartnerRepository partners;
     private final PropertyRepository properties;
@@ -34,13 +40,17 @@ public class BookingTransactions {
     private final EntityManager em;
     private final Clock clock;
     private final BookingExpiration expiration;
+    private final ApplicationEventPublisher events;
+    private final PromotionService promotions;
 
     public BookingTransactions(UserRepository users, PartnerRepository partners, PropertyRepository properties,
             RoomTypeRepository rooms,
             RatePlanRepository rates, CancellationPolicyRepository policies, RoomAvailabilityRepository inventory,
             BookingRepository bookings,
             BookingDetailRepository details, BookingPolicySnapshotRepository snapshots, BookingDraftFactory factory,
-            SecurityUtil security, EntityManager em, Clock clock, BookingExpiration expiration) {
+            SecurityUtil security, EntityManager em, Clock clock, BookingExpiration expiration, PromotionService promotions, ApplicationEventPublisher events) {
+        this.events = events;
+        this.promotions = promotions;
         this.users = users;
         this.partners = partners;
         this.properties = properties;
@@ -75,7 +85,7 @@ public class BookingTransactions {
             throw new ResourceConflictException("Key đã được dùng cho nội dung đặt phòng khác");
         }
         var lines = details.findAllByBooking_IdOrderByStayDateAsc(root.getId());
-        if (lines.size() != java.time.temporal.ChronoUnit.DAYS.between(root.getCheckInDate(), root.getCheckOutDate())) {
+        if (lines.size() != ChronoUnit.DAYS.between(root.getCheckInDate(), root.getCheckOutDate())) {
             throw changed();
         }
         for (int i = 0; i < lines.size(); i++) {
@@ -121,6 +131,7 @@ public class BookingTransactions {
             throw new InvalidRequestException("Room/Rate không thuộc chỗ nghỉ đã chọn");
         }
         existing(actor, command);
+        var promotion = request.promotionCode() == null ? null : promotions.lockForBooking(request.promotionCode());
         var stock = new ArrayList<RoomAvailability>();
         for (LocalDate day = request.checkInDate(); day.isBefore(request.checkOutDate()); day = day.plusDays(1)) {
             var row = inventory.findLockedByRoomType_IdAndStayDate(room.getId(), day)
@@ -141,6 +152,8 @@ public class BookingTransactions {
         }
         var draft = factory.create(actor, property, room, rate, command, prices, clock.instant());
 
+        if (promotion != null) draft.booking().applyPromotion(promotion, promotions.reserve(promotion, draft.booking().getOriginalPrice()));
+
         for (var row : stock) {
             row.reserve(request.quantity());
         }
@@ -148,6 +161,8 @@ public class BookingTransactions {
         details.saveAllAndFlush(draft.details());
         snapshots.saveAndFlush(draft.policySnapshot());
         inventory.flush();
+        if (draft.booking().getStatus() == Booking.BookingStatus.CONFIRMED)
+            events.publishEvent(new BookingPaymentConfirmed(draft.booking().getId(), null));
         return new BookingCreateResult(BookingResponse.from(draft.booking(), draft.details(), draft.policySnapshot()),
                 true);
     }

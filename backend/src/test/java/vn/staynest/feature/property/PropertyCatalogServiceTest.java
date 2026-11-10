@@ -16,7 +16,7 @@ import org.springframework.data.domain.Sort;
 import tools.jackson.databind.json.JsonMapper;
 import vn.staynest.exception.InvalidRequestException;
 import vn.staynest.exception.ResourceNotFoundException;
-import vn.staynest.feature.partner.Partner;
+import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.dto.PropertyPublicResponse;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -24,9 +24,9 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class PropertyCatalogServiceTest {
     @Mock PropertyRepository properties;
-    PropertyCatalogServiceImpl service;
+    PropertyCatalogService service;
 
-    @BeforeEach void setup() { service = new PropertyCatalogServiceImpl(properties); }
+    @BeforeEach void setup() { service = new PropertyCatalogService(properties); }
     @AfterEach void publicReadsNeverWriteOrLock() {
         verify(properties, never()).save(any());
         verify(properties, never()).saveAndFlush(any());
@@ -145,7 +145,7 @@ class PropertyCatalogServiceTest {
         var fields = new java.util.HashSet<String>();
         json.propertyNames().forEach(fields::add);
         assertEquals(java.util.Set.of("id", "name", "propertyType", "starRating", "city", "address",
-                "latitude", "longitude", "description"), fields);
+                "latitude", "longitude", "description", "primaryImageUrl", "primaryImageAi"), fields);
         assertEquals(new BigDecimal("108.4583132"), result.longitude());
         assertEquals("Public description", result.description());
         verifyNoInteractions(lazyOwner);
