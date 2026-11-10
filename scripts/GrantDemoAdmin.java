@@ -6,7 +6,7 @@ import java.util.Map;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.yaml.snakeyaml.Yaml;
 
-
+                                                                                
 public class GrantDemoAdmin {
     private static final String EMAIL = "demo.admin@example.test";
     private static final String PASSWORD = "DemoPass123!";

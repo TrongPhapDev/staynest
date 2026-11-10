@@ -1,5 +1,7 @@
 param(
     [string]$MavenCommand = '',
+    [ValidateSet('AvailabilityMySqlIntegrationTest','SearchMySqlIntegrationTest','CatalogLifecycleMySqlIntegrationTest','SchemaBaselineGenerationMySqlIntegrationTest','SchemaMigrationMySqlIntegrationTest','UserAdminMySqlIntegrationTest','UserProfileMySqlIntegrationTest','UserAdminCreateMySqlIntegrationTest','AuthCredentialsMySqlIntegrationTest','AuthRotationMySqlIntegrationTest','AuthCookieMySqlIntegrationTest', 'AuthFamilyMySqlIntegrationTest','PromotionBookingMySqlIntegrationTest','UserCompletionMySqlIntegrationTest','BookingMailMySqlIntegrationTest','BackendUpgradeMySqlIntegrationTest','BookingControllerIntegrationTest','PaymentResultMySqlIntegrationTest','ConfirmedCancellationMySqlIntegrationTest','BackendFlowLoadMySqlIntegrationTest','CatalogReviewMySqlIntegrationTest')]
+    [string]$TestClass = 'AvailabilityMySqlIntegrationTest',
     [string]$MySqlDirectory = 'C:\Program Files\MySQL\MySQL Server 8.0\bin'
 )
 
@@ -48,7 +50,7 @@ try {
     $env:STAYNEST_MYSQL_TEST_URL="jdbc:mysql://127.0.0.1:${testPort}/staynest_inventory_it?allowPublicKeyRetrieval=true&useSSL=false&connectionTimeZone=UTC"
     $env:STAYNEST_MYSQL_TEST_PASSWORD=''
     Write-Output "Real MySQL isolated on port $testPort. Logs: $runDirectory"
-    & $MavenCommand -o '-Dmaven.repo.local=C:\Users\Admin\.m2\repository' '-Dtest=AvailabilityMySqlIntegrationTest' test *> (Join-Path $runDirectory 'tests.log')
+    & $MavenCommand -o '-Dmaven.repo.local=C:\Users\Admin\.m2\repository' "-Dtest=$TestClass" test *> (Join-Path $runDirectory 'tests.log')
     $result=$LASTEXITCODE
     Get-Content (Join-Path $runDirectory 'tests.log') -Tail 28
 } finally {

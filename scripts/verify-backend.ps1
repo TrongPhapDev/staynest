@@ -2,8 +2,10 @@ $ErrorActionPreference = 'Stop'
 Push-Location (Join-Path $PSScriptRoot '../backend')
 try {
     $classes = @(Get-ChildItem src/test/java -Recurse -Filter '*Test.java' | Where-Object {
+        $candidateSource = Get-Content -LiteralPath $_.FullName -Raw
         $_.Name -notmatch 'IntegrationTest' -and
-        (Get-Content -LiteralPath $_.FullName -Raw) -match '@ExtendWith|@WebMvcTest'
+        $candidateSource -match '@ExtendWith|@WebMvcTest|@Test\b' -and
+        $candidateSource -notmatch '@SpringBootTest|@DataJpaTest|@JdbcTest|@DataJdbcTest|@SpringJUnitConfig|@ContextConfiguration'
     } | ForEach-Object {
         $source = Get-Content -LiteralPath $_.FullName -Raw
         if ($source -notmatch '(?m)^package\s+([\w.]+);') { throw "Missing package: $($_.FullName)" }
