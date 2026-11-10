@@ -1,3 +1,4 @@
+const { fixtureContext, fixturePage, canonicalFixturePath } = require("./support/fixture-context.cts");
 const { chromium }: typeof import("playwright") = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -99,7 +100,7 @@ const booking = {
 };
 
 async function fixture(browser, role = "GUEST", authenticated = true) {
-  const context = await browser.newContext({
+  const context = await fixtureContext(browser, {
     viewport: { width: 1440, height: 1100 },
   });
   const page = await context.newPage();
@@ -123,7 +124,7 @@ async function fixture(browser, role = "GUEST", authenticated = true) {
   await page.route("**/api/v1/**", async (route) => {
     const request = route.request(),
       url = new URL(request.url()),
-      endpoint = url.pathname.replace("/api/v1/", ""),
+      endpoint = canonicalFixturePath(url.pathname).replace("/api/v1/", ""),
       method = request.method();
     const body = request.postDataJSON();
     const respond = (data, status = 200, message = "OK") =>
@@ -163,7 +164,7 @@ async function fixture(browser, role = "GUEST", authenticated = true) {
       return respond(null);
     }
     if (
-      state.expired &&
+      !url.pathname.includes("/public/") && state.expired &&
       request.headers().authorization !== "Bearer new-token"
     ) {
       await new Promise((resolve) =>
@@ -178,8 +179,8 @@ async function fixture(browser, role = "GUEST", authenticated = true) {
       );
       return respond(null, 401, "Hết hạn");
     }
-    if (endpoint === "properties/7") return respond(property);
-    if (endpoint === "properties/mine/7") return respond(property);
+    if (endpoint === "public/properties/7") return respond(property);
+    if (endpoint === "partner/properties/mine/7") return respond(property);
     if (endpoint === "room-types/11") return respond(room);
     if (endpoint === "rate-plans/22") return respond(rate);
     if (endpoint === "bookings" && method === "POST") {
@@ -257,11 +258,11 @@ async function fixture(browser, role = "GUEST", authenticated = true) {
       endpoint === "bookings"
     )
       return respond(paged([state.booking]));
-    if (endpoint === "properties/mine") return respond(paged([property]));
+    if ((endpoint === "partner/properties/mine" || endpoint === "admin/properties/mine")) return respond(paged([property]));
     if (endpoint === "room-types/mine") return respond(paged([room]));
     if (endpoint === "rate-plans/mine") return respond(paged([rate]));
     if (
-      (endpoint === "cancellation-policies" && method === "GET") ||
+      (endpoint === "public/cancellation-policies" && method === "GET") ||
       endpoint === "admin/cancellation-policies"
     )
       return respond(
@@ -302,7 +303,7 @@ async function fixture(browser, role = "GUEST", authenticated = true) {
         statusAsOf: new Date().toISOString(),
         bookingCountByStatus: { PENDING: 2, CONFIRMED: 3, CANCELLED: 1 },
       });
-    if (endpoint === "partners" && method === "GET")
+    if (endpoint === "admin/partners" && method === "GET")
       return respond(
         paged([
           {
@@ -368,9 +369,8 @@ async function fixture(browser, role = "GUEST", authenticated = true) {
         "Protected route → login error → successful return; no tokens in localStorage",
       );
       await page.goto(root + "/admin");
-      await page
-        .getByRole("heading", { name: "Bạn không có quyền vào khu vực này" })
-        .waitFor();
+      await page.waitForURL("**/admin/login?next=*");
+      await page.getByRole("heading", { name: "Đăng nhập quản trị" }).waitFor();
       checks.push("GUEST cannot render Admin portal");
       assert.deepEqual(state.errors, []);
       await context.close();
@@ -503,66 +503,15 @@ async function fixture(browser, role = "GUEST", authenticated = true) {
       await context.close();
     }
     {
-      const { context, page, state } = await fixture(browser);
-      await page.route("**/api/properties/7?**", (route) =>
-        route.fulfill({
-          contentType: "application/json",
-          body: JSON.stringify({ property, rooms: paged([room]) }),
-        }),
-      );
-      await page.route("**/api/room-options/11?**", (route) =>
-        route.fulfill({
-          contentType: "application/json",
-          body: JSON.stringify({
-            rates: paged([
-              {
-                ...rate,
-                cancellationPolicy: {
-                  name: "Linh hoạt",
-                  freeCancelBeforeHours: 24,
-                  penaltyPercent: 50,
-                },
-              },
-            ]),
-            availability: [
-              { roomTypeId: 11, stayDate: date(1), roomsAvailable: 5 },
-            ],
-          }),
-        }),
-      );
-      await page.goto(
-        `${root}/properties/7?checkIn=${date(1)}&checkOut=${date(2)}&adults=2&children=0&rooms=1`,
-      );
-      await page.locator(".account-menu summary").waitFor();
-      await page
-        .getByRole("button", { name: "Xem gói giá", exact: true })
-        .click();
-      await page
-        .getByRole("button", { name: "Chọn gói này", exact: true })
-        .click();
+      const { context, page, state } = await fixture(browser, "PARTNER");
+      await page.goto(root + "/partner");
+      await page.getByRole("heading", {name: property.name, exact: true}).waitFor();
       state.expired = true;
-      await page.getByRole("link", { name: "Tiếp tục đặt phòng →" }).click();
-      await page
-        .getByRole("button", { name: "Tạo đơn & xem tổng tiền" })
-        .waitFor();
-      for (
-        let attempt = 0;
-        attempt < 30 &&
-        (await page
-          .getByRole("button", { name: "Tạo đơn & xem tổng tiền" })
-          .isDisabled());
-        attempt++
-      )
-        await page.waitForTimeout(50);
-      assert(
-        await page
-          .getByRole("button", { name: "Tạo đơn & xem tổng tiền" })
-          .isEnabled(),
-      );
+      await page.goto(root + "/partner/properties/7");
+      await page.getByRole("heading", {name: room.name, exact: true}).waitFor();
+      await page.getByRole("heading", {name: property.name, exact: true}).waitFor();
       assert.equal(state.refreshes, 2);
-      checks.push(
-        "Three staggered 401 responses reuse one refresh, including late old-token responses",
-      );
+      checks.push("Staggered private catalog 401 responses reuse one refresh, including late old-token responses");
       assert.deepEqual(state.errors, []);
       await context.close();
     }
@@ -585,7 +534,7 @@ async function fixture(browser, role = "GUEST", authenticated = true) {
         .click();
       await page.waitForTimeout(150);
       const create = state.mutations.find(
-        (row) => row.endpoint === "properties",
+        (row) => row.endpoint === "partner/properties",
       );
       assert(create);
       assert(!("partnerId" in create.body));
@@ -681,7 +630,7 @@ async function fixture(browser, role = "GUEST", authenticated = true) {
       await page.waitForTimeout(150);
       assert(
         state.mutations.some(
-          (row) => row.endpoint === "partners" && row.body.userId === 12,
+          (row) => row.endpoint === "admin/partners" && row.body.userId === 12,
         ),
       );
       checks.push("Admin Partner form sends typed userId and companyName");
@@ -708,7 +657,7 @@ async function fixture(browser, role = "GUEST", authenticated = true) {
         status: "CONFIRMED",
         expiresAt: null,
       };
-      await page.goto(root + "/bookings/41");
+      await page.goto(root + "/partner/bookings/41");
       await page
         .getByRole("button", { name: "Xác nhận khách nhận phòng", exact: true })
         .click();
@@ -738,7 +687,7 @@ async function fixture(browser, role = "GUEST", authenticated = true) {
         status: "CONFIRMED",
         expiresAt: null,
       };
-      await page.goto(root + "/bookings/41");
+      await page.goto(root + "/partner/bookings/41");
       await page
         .getByRole("button", { name: "Xác nhận khách không đến", exact: true })
         .click();

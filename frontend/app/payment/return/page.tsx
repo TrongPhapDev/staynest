@@ -1,8 +1,8 @@
 import Link from "next/link";
-import { Header } from "../../../components/header";
-import { AuthGate } from "../../../components/auth-provider";
-import { PaymentReturnStatus } from "../../../components/payment-return";
-import { SiteFooter } from "../../../components/trip-ui";
+import { Header } from "../../../components/shared/header";
+import { AuthGate } from "../../../components/shared/auth-provider";
+import { PaymentReturnStatus } from "../../../components/guest/payment-return";
+import { SiteFooter } from "../../../components/shared/trip-ui";
 export const metadata = { title: "Kết quả thanh toán | StayNest" };
 export default async function PaymentReturn({
   searchParams,

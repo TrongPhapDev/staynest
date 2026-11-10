@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Header } from "../components/header";
-import { SearchForm } from "../components/search-form";
-import { Icon } from "../components/icon";
-import { SiteFooter } from "../components/trip-ui";
-import { HomeStays } from "../components/home-stays";
-import { destinations } from "../lib/destinations";
+import { Header } from "../components/shared/header";
+import { SearchForm } from "../components/shared/search-form";
+import { Icon } from "../components/shared/icon";
+import { SiteFooter } from "../components/shared/trip-ui";
+import { HomeStays } from "../components/guest/home-stays";
+import { destinations } from "../lib/shared/destinations";
 
 export default async function Home({
   searchParams,
@@ -21,13 +21,13 @@ export default async function Home({
         <section className="hero">
           <div className="hero-shade" />
           <div className="hero-copy">
-            <p>ĐI MỘT CHÚT, THƯƠNG MỘT NƠI.</p>
+            <p>KHÁM PHÁ VIỆT NAM CÙNG STAYNEST</p>
             <h1>
-              Chuyến đi đẹp bắt đầu
-              <br className="mobile-break" /> từ một chỗ nghỉ ưng ý.
+              Tìm chỗ nghỉ cho
+              <br className="mobile-break" /> chuyến đi của bạn.
             </h1>
             <p className="hero-subtitle">
-              Khám phá Việt Nam, tìm nơi dừng chân của riêng bạn.
+              Khách sạn, homestay và biệt thự. Chọn nơi ở phù hợp, xem rõ giá cho cả chuyến đi.
             </p>
           </div>
         </section>
@@ -43,9 +43,7 @@ export default async function Home({
                 Một chuyến đi mới, một câu chuyện mới. Bạn muốn bắt đầu từ đâu?
               </p>
             </div>
-            <span className="little-note">
-              Chạm để khám phá <Icon name="arrow" size={17} />
-            </span>
+
           </div>
           <div className="destination-grid">
             {destinations.map((d) => (
@@ -59,9 +57,7 @@ export default async function Home({
                   role="img"
                   aria-label={`Không gian du lịch minh họa cho ${d.name}`}
                 >
-                  <span className="destination-arrow">
-                    <Icon name="arrow" size={19} />
-                  </span>
+
                 </div>
                 <h3>{d.name}</h3>
                 <p>{d.text}</p>
@@ -88,7 +84,7 @@ export default async function Home({
               khoảng thời gian cho chính mình.
             </p>
             <a href="#tim-phong" className="white-button">
-              Tìm chỗ nghỉ cho chuyến đi <Icon name="arrow" size={17} />
+              Tìm chỗ nghỉ cho chuyến đi
             </a>
           </div>
         </section>
@@ -126,7 +122,7 @@ export default async function Home({
               <summary>Giá tìm kiếm là giá một đêm hay cả chuyến đi?</summary>
               <p>
                 Kết quả tìm kiếm hiển thị tổng giá cho số đêm và số phòng bạn
-                chọn. Ở trang chi tiết, giá gói là giá tham khảo mỗi phòng/đêm.
+                chọn. Ở trang chi tiết, giá gói là giá hiển thị mỗi phòng/đêm.
                 Tổng tiền chính thức và giá từng đêm nằm trong đơn trước khi bạn
                 thanh toán.
               </p>

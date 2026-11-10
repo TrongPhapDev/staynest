@@ -1,6 +1,6 @@
-import { Header } from "../../components/header";
-import { AuthGate } from "../../components/auth-provider";
-import { Checkout } from "../../components/checkout";
+import { Header } from "../../components/shared/header";
+import { AuthGate } from "../../components/shared/auth-provider";
+import { Checkout } from "../../components/guest/checkout";
 export default async function CheckoutPage({
   searchParams,
 }: {

@@ -84,29 +84,6 @@ p {
 .brand-accent {
   color: var(--blue);
 }
-.brand-dots {
-  display: flex;
-  gap: 5px;
-  margin-top: 6px;
-}
-.brand-dots i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #f15063;
-}
-.brand-dots i:nth-child(2) {
-  background: #ffae35;
-}
-.brand-dots i:nth-child(3) {
-  background: #65b682;
-}
-.brand-dots i:nth-child(4) {
-  background: #8b65b6;
-}
-.brand-dots i:nth-child(5) {
-  background: #4ba8d6;
-}
 .main-nav {
   display: flex;
   gap: 32px;
@@ -150,7 +127,7 @@ p {
 .hero {
   height: 365px;
   position: relative;
-  background: url("/images/beach.jpg") center 51% / cover;
+  background: url("/api/site-media/beach") center 51% / cover;
   border-radius: 0 0 0 65px;
 }
 .hero-shade {
@@ -505,19 +482,19 @@ p {
   background: linear-gradient(transparent 60%, #17263c25);
 }
 .photo-city {
-  background-image: url("/images/city.jpg");
+  background-image: url("/api/site-media/city");
 }
 .photo-hanoi {
-  background-image: url("/images/hanoi.jpg");
+  background-image: url("/api/site-media/hanoi");
 }
 .photo-beach {
-  background-image: url("/images/beach.jpg");
+  background-image: url("/api/site-media/beach");
 }
 .photo-forest {
-  background-image: url("/images/forest.jpg");
+  background-image: url("/api/site-media/forest");
 }
 .photo-coast {
-  background-image: url("/images/coast.jpg");
+  background-image: url("/api/site-media/coast");
 }
 .destination-arrow {
   position: absolute;
@@ -556,7 +533,7 @@ p {
   background: #eaf4f2;
 }
 .discovery-image {
-  background: url("/images/coast.jpg") center 55% / cover;
+  background: url("/api/site-media/coast") center 55% / cover;
   min-height: 270px;
 }
 .discovery-copy {
@@ -975,10 +952,6 @@ p {
   }
   .brand {
     font-size: 27px;
-  }
-  .brand-dots i {
-    width: 6px;
-    height: 6px;
   }
   .main-nav {
     display: none;
@@ -1678,7 +1651,7 @@ p {
   padding: 65px 40px;
   background:
     linear-gradient(140deg, #075f7580, #07537280),
-    url("/images/beach.jpg") center/cover;
+    url("/api/site-media/beach") center/cover;
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -2422,13 +2395,13 @@ td small {
   }
 }
 .photo-vungtau {
-  background-image: url("/images/vungtau.jpg");
+  background-image: url("/api/site-media/vungtau");
 }
 .photo-dalat {
-  background-image: url("/images/dalat.jpg");
+  background-image: url("/api/site-media/dalat");
 }
 .photo-danang {
-  background-image: url("/images/danang.jpg");
+  background-image: url("/api/site-media/danang");
 }
 .photo-note a {
   text-decoration: underline;
@@ -2781,5 +2754,11 @@ html:has(.detail-dialog[open]) {
     align-items: flex-start;
     flex-direction: column;
     padding: 16px;
+  }
+}
+
+@media (max-width: 700px) {
+  .site-header .signup-link {
+    display: none;
   }
 }

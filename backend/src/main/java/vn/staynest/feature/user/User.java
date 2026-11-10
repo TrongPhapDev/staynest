@@ -22,6 +22,13 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @ManyToOne(fetch=FetchType.LAZY)
+    @JoinColumn(name="avatar_asset_id",foreignKey=@ForeignKey(name="fk_users_avatar_asset"))
+    private vn.staynest.feature.catalog.MediaAsset avatar;
+
+    public vn.staynest.feature.catalog.MediaAsset getAvatar(){return avatar;}
+    public void setAvatar(vn.staynest.feature.catalog.MediaAsset avatar){this.avatar=avatar;}
+
     @Column(name = "email", nullable = false, unique = true, length = 255)
     private String email;
 

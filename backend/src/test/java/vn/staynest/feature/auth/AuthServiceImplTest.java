@@ -52,7 +52,11 @@ class AuthServiceImplTest {
         @Mock
         jakarta.persistence.EntityManager em;
 
-        private AuthServiceImpl service;
+        @Mock
+        jakarta.validation.Validator validator;
+
+        @Mock org.springframework.transaction.PlatformTransactionManager transactionManager;
+        private AuthService service;
         private NimbusJwtDecoder decoder;
 
         @BeforeEach
@@ -70,13 +74,14 @@ class AuthServiceImplTest {
                                 .macAlgorithm(MacAlgorithm.HS256)
                                 .build();
 
-                service = new AuthServiceImpl(
+                service = new AuthService(
                                 userRepository,
                                 refreshTokenRepository,
                                 passwordEncoder,
                                 authenticationManager,
                                 encoder,
-                                jwtConfig, em);
+                                jwtConfig, em, validator, false, transactionManager, java.time.Clock.systemUTC(),"");
+                lenient().when(transactionManager.getTransaction(any())).thenAnswer(c -> new org.springframework.transaction.support.SimpleTransactionStatus());
         }
 
         @Test
@@ -185,6 +190,7 @@ class AuthServiceImplTest {
                 var storedToken = new RefreshToken();
                 storedToken.setTokenHash(LOGOUT_TOKEN_HASH);
                 storedToken.setRevoked(false);
+                stubSession(storedToken, LOGOUT_TOKEN_HASH);
 
                 when(refreshTokenRepository.findByTokenHash(LOGOUT_TOKEN_HASH))
                                 .thenReturn(Optional.of(storedToken));
@@ -204,7 +210,7 @@ class AuthServiceImplTest {
 
                 assertRefreshCookieCleared(response);
 
-                verifyNoInteractions(userRepository, authenticationManager);
+                verifyNoInteractions(authenticationManager);
         }
 
         @Test
@@ -242,6 +248,7 @@ class AuthServiceImplTest {
                 var storedToken = new RefreshToken();
                 storedToken.setTokenHash(LOGOUT_TOKEN_HASH);
                 storedToken.setRevoked(false);
+                stubSession(storedToken, LOGOUT_TOKEN_HASH);
 
                 when(refreshTokenRepository.findByTokenHash(LOGOUT_TOKEN_HASH))
                                 .thenReturn(Optional.of(storedToken));
@@ -270,6 +277,7 @@ class AuthServiceImplTest {
         private RefreshToken validStoredRefreshToken() {
                 var token = new RefreshToken();
                 token.setUserId(1L);
+                token.setFamilyId("family-test");
                 token.setTokenHash(REFRESH_TOKEN_HASH);
                 token.setRevoked(false);
                 token.setExpiresAt(LocalDateTime.now().plusDays(1));
@@ -309,7 +317,7 @@ class AuthServiceImplTest {
                                 .thenReturn(Optional.empty());
 
                 assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN),
-                                "Refresh token không hợp lệ");
+                                "Phiên đăng nhập không còn hợp lệ");
 
                 verify(refreshTokenRepository).findByTokenHash(REFRESH_TOKEN_HASH);
                 verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
@@ -320,6 +328,7 @@ class AuthServiceImplTest {
         void refresh_revokedToken_rejectsWithoutIssuingToken() {
                 var token = validStoredRefreshToken();
                 token.setRevoked(true);
+                stubSession(token, REFRESH_TOKEN_HASH);
                 when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
                                 .thenReturn(Optional.of(token));
 
@@ -331,6 +340,7 @@ class AuthServiceImplTest {
         void refresh_expiredToken_rejectsWithoutIssuingToken() {
                 var token = validStoredRefreshToken();
                 token.setExpiresAt(LocalDateTime.now().minusMinutes(1));
+                stubSession(token, REFRESH_TOKEN_HASH);
                 when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH))
                                 .thenReturn(Optional.of(token));
 
@@ -338,7 +348,6 @@ class AuthServiceImplTest {
                                 "Refresh token đã hết hạn");
 
                 verify(refreshTokenRepository, never()).save(any(RefreshToken.class));
-                verifyNoInteractions(userRepository);
         }
 
         @Test
@@ -399,6 +408,7 @@ class AuthServiceImplTest {
                                 .findFirst().orElseThrow();
 
                 assertEquals(user.getId(), newToken.getUserId());
+                assertEquals(oldToken.getFamilyId(), newToken.getFamilyId());
                 assertFalse(newToken.getRevoked());
                 assertRefreshTokenPolicy(cookie, newToken, beforeIssue, afterIssue);
 
@@ -428,9 +438,10 @@ class AuthServiceImplTest {
                 user.setStatus(User.UserStatus.LOCKED);
                 when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH)).thenReturn(Optional.of(token));
                 when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+                when(refreshTokenRepository.findLockedByTokenHash(REFRESH_TOKEN_HASH)).thenReturn(Optional.of(token));
                 assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN), "Phiên đăng nhập không còn hợp lệ");
                 verify(em).refresh(user, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-                verify(refreshTokenRepository, never()).findLockedByTokenHash(any());
+                verify(refreshTokenRepository).findLockedByTokenHash(any());
                 verify(refreshTokenRepository, never()).save(any());
                 assertFalse(token.getRevoked());
         }
@@ -476,6 +487,48 @@ class AuthServiceImplTest {
                 verify(refreshTokenRepository, never()).save(any());
         }
 
+        @Test
+        void replayCommitsChildRevocationBeforeReturning401() {
+                var parent = validStoredRefreshToken(); parent.setRevoked(true);
+                stubSession(parent, REFRESH_TOKEN_HASH);
+                when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH)).thenReturn(Optional.of(parent));
+                var child = validStoredRefreshToken(); child.setTokenHash("child-hash");
+                when(refreshTokenRepository.findAllByUserIdAndFamilyIdAndRevokedFalseOrderByIdAsc(1L,"family-test"))
+                        .thenReturn(java.util.List.of(child));
+                doAnswer(c -> { assertTrue(child.getRevoked()); return null; }).when(transactionManager).commit(any());
+                assertRefreshRejected(refreshRequest(REFRESH_RAW_TOKEN), "Refresh token đã bị thu hồi");
+                var order = inOrder(refreshTokenRepository, transactionManager);
+                order.verify(refreshTokenRepository).save(child);
+                order.verify(transactionManager).commit(any());
+                verify(transactionManager, never()).rollback(any());
+        }
+
+        @Test
+        void failedRotationCommitNeverEmitsCookie() {
+                var token = validStoredRefreshToken(); stubSession(token, REFRESH_TOKEN_HASH);
+                when(refreshTokenRepository.findByTokenHash(REFRESH_TOKEN_HASH)).thenReturn(Optional.of(token));
+                var user = userRepository.findById(1L).orElseThrow();
+                user.setEmail("test@example.com"); user.setRole(User.UserRole.GUEST);
+                when(jwtConfig.getAccessTokenExpiration()).thenReturn(900000L);
+                when(jwtConfig.getRefreshTokenExpiration()).thenReturn(259200000L);
+                doThrow(new org.springframework.transaction.TransactionSystemException("commit failed"))
+                        .when(transactionManager).commit(any());
+                var response = new MockHttpServletResponse();
+                assertThrows(org.springframework.transaction.TransactionSystemException.class,
+                        () -> service.refresh(refreshRequest(REFRESH_RAW_TOKEN), response));
+                assertNull(response.getCookie("refresh_token"));
+        }
+
+        private void stubSession(RefreshToken token, String hash) {
+                token.setUserId(1L);
+                token.setFamilyId("family-test");
+                var user = new User(); user.setId(1L);
+                when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+                when(refreshTokenRepository.findLockedByTokenHash(hash)).thenReturn(Optional.of(token));
+                lenient().when(refreshTokenRepository.findAllByUserIdAndFamilyIdAndRevokedFalseOrderByIdAsc(1L,"family-test"))
+                        .thenAnswer(c -> token.getRevoked() ? java.util.List.of() : java.util.List.of(token));
+        }
+
         private void assertRefreshTokenPolicy(
                         Cookie cookie, RefreshToken storedToken,
                         LocalDateTime beforeIssue, LocalDateTime afterIssue) throws Exception {
@@ -492,7 +545,8 @@ class AuthServiceImplTest {
                 assertNotEquals(cookie.getValue(), storedToken.getTokenHash());
 
                                                                             
-                assertFalse(storedToken.getExpiresAt().isBefore(beforeIssue.plusDays(3)));
-                assertFalse(storedToken.getExpiresAt().isAfter(afterIssue.plusDays(3)));
+                assertTrue(storedToken.isTimestampsUtc());
+                assertFalse(storedToken.expiresAtInstant(java.time.ZoneId.systemDefault()).isBefore(beforeIssue.atZone(java.time.ZoneId.systemDefault()).toInstant().plus(java.time.Duration.ofDays(3))));
+                assertFalse(storedToken.expiresAtInstant(java.time.ZoneId.systemDefault()).isAfter(afterIssue.atZone(java.time.ZoneId.systemDefault()).toInstant().plus(java.time.Duration.ofDays(3))));
         }
 }

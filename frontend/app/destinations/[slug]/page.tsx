@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { destinations } from "../../../lib/destinations";
-import { Header } from "../../../components/header";
-import { SearchForm } from "../../../components/search-form";
-import { HomeStays } from "../../../components/home-stays";
-import { SiteFooter } from "../../../components/trip-ui";
+import { destinations } from "../../../lib/shared/destinations";
+import { Header } from "../../../components/shared/header";
+import { SearchForm } from "../../../components/shared/search-form";
+import { HomeStays } from "../../../components/guest/home-stays";
+import { SiteFooter } from "../../../components/shared/trip-ui";
 export async function generateMetadata({
   params,
 }: {

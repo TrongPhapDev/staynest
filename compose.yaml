@@ -1,5 +1,20 @@
 name: staynest-local
 services:
+  object-storage:
+    image: chrislusf/seaweedfs:4.52
+    command: mini -dir=/data
+    environment:
+      AWS_ACCESS_KEY_ID: ${MEDIA_ACCESS_KEY:?Set MEDIA_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${MEDIA_SECRET_KEY:?Set MEDIA_SECRET_KEY in .env}
+      S3_BUCKET: staynest-images
+    volumes:
+      - media-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z 127.0.0.1 8333"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
   mysql:
     image: mysql:8.4
     environment:
@@ -22,16 +37,35 @@ services:
       SPRING_DATASOURCE_USERNAME: staynest
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      APP_SECURITY_ALLOWED_ORIGINS: ${AUTH_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001,http://127.0.0.1:13006}
+      APP_AUTH_LEGACY_ZONE: ${AUTH_LEGACY_ZONE:-}
+      APP_AUTH_CLEANUP_ENABLED: ${AUTH_CLEANUP_ENABLED:-true}
+      APP_MEDIA_CLEANUP_ENABLED: ${MEDIA_CLEANUP_ENABLED:-true}
+      APP_MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      APP_MAIL_FROM: ${MAIL_FROM:-staynest@localhost}
+      SPRING_MAIL_HOST: ${SMTP_HOST:-}
+      SPRING_MAIL_PORT: ${SMTP_PORT:-587}
+      SPRING_MAIL_USERNAME: ${SMTP_USERNAME:-}
+      SPRING_MAIL_PASSWORD: ${SMTP_PASSWORD:-}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_AUTH: ${SMTP_AUTH:-true}
+      SPRING_MAIL_PROPERTIES_MAIL_SMTP_STARTTLS_ENABLE: ${SMTP_STARTTLS:-true}
+      APP_AUTH_COOKIE_SECURE: ${AUTH_COOKIE_SECURE:-false}
       SPRING_JPA_SHOW_SQL: "false"
       APP_PAYMENT_VNPAY_ENABLED: ${VNPAY_ENABLED:-false}
       APP_PAYMENT_VNPAY_TERMINAL: ${VNPAY_TERMINAL:-}
       APP_PAYMENT_VNPAY_SECRET: ${VNPAY_SECRET:-}
       APP_PAYMENT_VNPAY_RETURN_URL: http://localhost:3001/payment/return
+      APP_MEDIA_ENDPOINT: http://object-storage:8333
+      APP_MEDIA_ACCESS_KEY: ${MEDIA_ACCESS_KEY}
+      APP_MEDIA_SECRET_KEY: ${MEDIA_SECRET_KEY}
+      APP_MEDIA_SEED: "true"
     ports:
       - "127.0.0.1:8081:8080"
     volumes:
       - uploads:/app/uploads
     depends_on:
+      object-storage:
+        condition: service_healthy
       mysql:
         condition: service_healthy
     restart: unless-stopped
@@ -46,5 +80,6 @@ services:
       - backend
     restart: unless-stopped
 volumes:
+  media-data:
   mysql-data:
   uploads:

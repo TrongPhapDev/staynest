@@ -1,3 +1,4 @@
+const { fixtureContext, fixturePage, canonicalFixturePath } = require("./support/fixture-context.cts");
 const { chromium }: typeof import("playwright") = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
@@ -7,7 +8,7 @@ const out = path.resolve(__dirname, "../test-results/footer");
 fs.mkdirSync(out, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  const page = await browser.newPage({
+  const page = await fixturePage(browser, {
     viewport: { width: 1440, height: 1000 },
     locale: "vi-VN",
   });
@@ -15,7 +16,7 @@ fs.mkdirSync(out, { recursive: true });
     checks = [];
   page.on("pageerror", (e) => errors.push(e.message));
   try {
-    await page.route("**/api/v1/auth/refresh", (r) =>
+    await page.route("**/api/v1/auth/*/refresh", (r) =>
       r.fulfill({ status: 401, json: { message: "Anonymous fixture" } }),
     );
     await page.route("**/api/search?**", (r) =>
@@ -99,11 +100,11 @@ fs.mkdirSync(out, { recursive: true });
     );
     await page.goto(base + "/about");
     await page
-      .getByRole("heading", { name: "Một dự án đang được phát triển" })
+      .getByRole("heading", { name: "Thông tin rõ ràng cho mỗi kỳ nghỉ" })
       .waitFor();
     await page.getByRole("link", { name: "Xem hướng dẫn sử dụng →" }).click();
     await page.waitForURL(base + "/help");
-    checks.push("About page describes demo truthfully and links back to help");
+    checks.push("About page explains booking information and links back to help");
     for (const width of [360, 390, 768]) {
       await page.setViewportSize({ width, height: 844 });
       for (const route of ["/", "/help", "/about"]) {

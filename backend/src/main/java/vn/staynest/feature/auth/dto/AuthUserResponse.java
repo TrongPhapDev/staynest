@@ -14,6 +14,6 @@ public record AuthUserResponse(
                 user.getFullName(),
                 user.getEmail(),
                 user.getRole().name(),
-                null);
+                user.getAvatar()==null?null:user.getAvatar().getUrl());
     }
 }

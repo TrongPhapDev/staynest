@@ -1,0 +1,9 @@
+spring:
+  flyway:
+    enabled: true
+    baseline-on-migrate: false
+    clean-disabled: true
+    validate-migration-naming: true
+  jpa:
+    hibernate:
+      ddl-auto: validate

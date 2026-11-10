@@ -1,3 +1,4 @@
+const { fixtureContext, fixturePage, canonicalFixturePath } = require("./support/fixture-context.cts");
 const { chromium }: typeof import("playwright") = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
@@ -7,7 +8,7 @@ const out = path.resolve(__dirname, "../test-results/home-interactions");
 fs.mkdirSync(out, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  const page = await browser.newPage({
+  const page = await fixturePage(browser, {
     viewport: { width: 1440, height: 1000 },
     locale: "vi-VN",
   });
@@ -16,7 +17,8 @@ fs.mkdirSync(out, { recursive: true });
   page.on("pageerror", (e) => errors.push(e.message));
   let fail = true;
   try {
-    await page.route("**/api/v1/auth/refresh", (r) =>
+    await page.route("**/fixture-photo.png",r=>r.fulfill({contentType:"image/png",body:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jcbkAAAAASUVORK5CYII=","base64")}));
+    await page.route("**/api/v1/auth/*/refresh", (r) =>
       r.fulfill({ status: 401, json: { message: "Guest fixture" } }),
     );
     await page.route("**/api/search?**", async (r) => {
@@ -36,7 +38,7 @@ fs.mkdirSync(out, { recursive: true });
               {
                 id: 77,
                 name: `Fixture ${city}`,
-                primaryImageUrl: city === "Hà Nội" ? "/images/dalat.jpg" : city === "Đà Nẵng" ? "/broken-test-image.jpg" : null,
+                primaryImageUrl: city === "Hà Nội" ? "/fixture-photo.png" : city === "Đà Nẵng" ? "/broken-test-image.jpg" : null,
                 starRating: 3,
                 totalPrice: 1234000,
                 nights: 2,
@@ -64,18 +66,16 @@ fs.mkdirSync(out, { recursive: true });
       .getByRole("heading", { name: "Fixture Đà Lạt", exact: true })
       .waitFor();
     const illustration = page.locator(".home-stay-photo img");
-    await illustration.scrollIntoViewIfNeeded();
-    await page.waitForFunction(() => {const img=document.querySelector(".home-stay-photo img") as HTMLImageElement;return img?.complete && img.naturalWidth > 0});
-    assert.equal(await illustration.getAttribute("src"), "/images/ai/courtyard.webp");
-    assert.equal(await page.locator(".home-stay-photo .ai-image-label").count(),1);
+    await page.locator(".home-stay-photo .photo-empty").waitFor();
+    assert.equal(await illustration.count(),0);
     await page.getByRole("tab",{name:"Đà Nẵng",exact:true}).click();
     await page.getByRole("heading",{name:"Fixture Đà Nẵng",exact:true}).waitFor();
-    await page.waitForFunction(() => document.querySelector(".home-stay-photo img")?.getAttribute("src") === "/images/ai/courtyard.webp");
+    await page.locator(".home-stay-photo .photo-empty").waitFor();
     await page.getByRole("tab",{name:"Hà Nội",exact:true}).click();
     await page.getByRole("heading",{name:"Fixture Hà Nội",exact:true}).waitFor();
-    assert.equal(await illustration.getAttribute("src"),"/images/dalat.jpg");
+    assert.equal(await illustration.getAttribute("src"),"/fixture-photo.png");
     assert.equal(await page.locator(".home-stay-photo .ai-image-label").count(),0);
-    checks.push("AI fallback loads for missing/broken images; supplied image keeps priority and no AI label");
+    checks.push("Missing and broken images show a neutral placeholder; supplied data image keeps priority");
     for (const city of ["Đà Nẵng", "Hà Nội"])
       await page.getByRole("tab", { name: city, exact: true }).click();
     await page

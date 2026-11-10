@@ -24,7 +24,7 @@ class SecurityConfigTest {
                                                                                    
                                                                  
                                                                              
-        mockMvc.perform(post("/api/v1/auth/login"))
+        mockMvc.perform(post("/api/v1/auth/guest/login"))
                 .andExpect(result -> {
                     int status = result.getResponse().getStatus();
                     org.junit.jupiter.api.Assertions.assertNotEquals(401, status,
@@ -36,7 +36,7 @@ class SecurityConfigTest {
 
     @Test
     void protectedRoute_khongCoToken_tra401() throws Exception {
-        mockMvc.perform(get("/api/v1/bookings"))
+        mockMvc.perform(get("/api/v1/admin/bookings"))
                 .andExpect(status().isUnauthorized());
     }
 }

@@ -6,10 +6,17 @@ spring:
     username: root
     password: sapassword
     driver-class-name: com.mysql.cj.jdbc.Driver
+  flyway:
+    enabled: false
   jpa:
     hibernate:
       ddl-auto: update
     show-sql: true
+  mail:
+    properties:
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
   servlet:
     multipart:
       max-file-size: 5MB
@@ -23,14 +30,6 @@ jwt:
   refresh-token-expiration: 259200000 # 3 days (in ms)
 
 app:
-  payment:
-    refund:
-      enabled: true
-      batch-size: 20
-      delay-ms: 60000
-      initial-delay-ms: 60000
-      initial-backoff-seconds: 60
-      max-backoff-seconds: 3600
   booking:
     expiry:
       enabled: true

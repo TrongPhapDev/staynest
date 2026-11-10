@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import { Header } from "../../../components/header";
-import { PropertyDetail } from "../../../components/property-detail";
-import { SiteFooter } from "../../../components/trip-ui";
+import { Header } from "../../../components/shared/header";
+import { PropertyDetail } from "../../../components/guest/property-detail";
+import { SiteFooter } from "../../../components/shared/trip-ui";
 
 export default async function PropertyPage({
   params,

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Header } from "../../components/header";
-import { SiteFooter } from "../../components/site-footer";
-import { Icon } from "../../components/icon";
+import { Header } from "../../components/shared/header";
+import { SiteFooter } from "../../components/shared/site-footer";
+import { Icon } from "../../components/shared/icon";
 export const metadata = { title: "Trung tâm trợ giúp | StayNest" };
 const topics = [
   {
@@ -16,7 +16,7 @@ const topics = [
       ],
       [
         "Giá hiển thị là mỗi đêm hay cả chuyến đi?",
-        "Kết quả tìm kiếm hiển thị tổng giá cho kỳ lưu trú và số phòng đã chọn. Trang chi tiết gói có giá tham khảo mỗi phòng/đêm. Tổng tiền chính thức và giá từng đêm được chốt trong đơn.",
+        "Kết quả tìm kiếm hiển thị tổng giá cho kỳ lưu trú và số phòng đã chọn. Trang chi tiết gói có giá hiển thị mỗi phòng/đêm. Tổng tiền chính thức và giá từng đêm được chốt trong đơn.",
       ],
       [
         "Chọn gói đã giữ phòng chưa?",
@@ -39,8 +39,8 @@ const topics = [
         "Chưa. Hãy mở chi tiết đơn và lịch sử thanh toán để xem trạng thái từ hệ thống. Nếu vừa thanh toán mà đơn chưa cập nhật, kiểm tra lại thay vì thanh toán thêm ngay.",
       ],
       [
-        "Có thể thanh toán thật trong bản demo không?",
-        "Môi trường demo hiện chưa hỗ trợ giao dịch thanh toán thật. Không dùng thẻ hoặc chuyển tiền thật để thử. Đơn giá 0đ có thể được xác nhận mà không cần thanh toán.",
+        "Có thể thanh toán thật trong môi trường thử nghiệm không?",
+        "Môi trường thử nghiệm hiện chưa hỗ trợ giao dịch thanh toán thật. Không dùng thẻ hoặc chuyển tiền thật để thử. Đơn giá 0đ có thể được xác nhận mà không cần thanh toán.",
       ],
     ],
   },

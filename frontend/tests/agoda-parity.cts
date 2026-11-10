@@ -1,3 +1,4 @@
+const { fixtureContext, fixturePage, canonicalFixturePath } = require("./support/fixture-context.cts");
 const { chromium }: typeof import("playwright") = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
@@ -57,7 +58,7 @@ fs.mkdirSync(out, { recursive: true });
     checks.push(text);
     console.log(text);
   };
-  const context = await browser.newContext({
+  const context = await fixtureContext(browser, {
     viewport: { width: 1440, height: 1000 },
   });
   const page = await context.newPage();
@@ -107,11 +108,14 @@ fs.mkdirSync(out, { recursive: true });
   await context.route("**/api/v1/**", (route) => {
     const url = new URL(route.request().url());
     requests.push(url.pathname + url.search);
-    const endpoint = url.pathname.replace("/api/v1/", "");
+    const endpoint = canonicalFixturePath(url.pathname).replace("/api/v1/", "");
     let data: unknown = { meta, content: [] };
     if (endpoint === "auth/refresh")
-      data = { accessToken: "fixture-token", user, expiresIn: 900 };
-    else if (endpoint === "partners")
+      data = { accessToken: "fixture-token", user: {...user, role: url.pathname.split("/")[4].toUpperCase()}, expiresIn: 900 };
+    else if (endpoint.startsWith("reviews/property/"))
+      data = {count:0,average:null,distribution:{1:0,2:0,3:0,4:0,5:0},reviews:{meta:{...meta,totalPages:0,totalElements:0},content:[]}};
+    else if (endpoint.startsWith("reviews/eligible")) data = [];
+    else if (endpoint === "admin/partners")
       data = {
         meta,
         content: [
@@ -123,7 +127,7 @@ fs.mkdirSync(out, { recursive: true });
           },
         ],
       };
-    else if (endpoint === "properties/mine")
+    else if ((endpoint === "partner/properties/mine" || endpoint === "admin/properties/mine"))
       data = { meta, content: [property] };
     else if (endpoint === "bookings/41") data = booking;
     else if (endpoint === "payments/booking/41")
@@ -227,7 +231,7 @@ fs.mkdirSync(out, { recursive: true });
       "Xem chi tiết loại phòng",
     );
     await page
-      .getByRole("button", { name: "Xem thông tin vị trí", exact: true })
+      .getByRole("button", { name: "Xem trên bản đồ", exact: true })
       .click();
     await dialog.waitFor();
     assert.equal(
@@ -235,9 +239,6 @@ fs.mkdirSync(out, { recursive: true });
       "_blank",
     );
     await page.keyboard.press("Escape");
-    await page
-      .getByRole("button", { name: "Xem gói giá", exact: true })
-      .click();
     await page
       .getByRole("button", {
         name: "Xem điều kiện gói Gói linh hoạt",
@@ -255,9 +256,8 @@ fs.mkdirSync(out, { recursive: true });
       .getByRole("heading", { name: `Đã chọn ${room.name}`, exact: true })
       .waitFor();
     const form = page.locator(".detail-search-bar");
-    await form.locator("summary").click();
     await form
-      .getByRole("button", { name: "CẬP NHẬT CHUYẾN ĐI", exact: true })
+      .getByRole("button", { name: "Cập nhật", exact: true })
       .click();
     assert(new URL(page.url()).pathname === "/properties/7");
     await form.locator(".guest-trigger").click();
@@ -265,7 +265,7 @@ fs.mkdirSync(out, { recursive: true });
       .getByRole("button", { name: "Tăng trẻ em", exact: true })
       .click();
     await form
-      .getByRole("button", { name: "CẬP NHẬT CHUYẾN ĐI", exact: true })
+      .getByRole("button", { name: "Cập nhật", exact: true })
       .click();
     await page.waitForURL((url) => url.searchParams.get("children") === "1");
     await page
@@ -273,7 +273,7 @@ fs.mkdirSync(out, { recursive: true });
       .waitFor({ state: "hidden" });
     await form.getByLabel("Điểm đến", { exact: true }).fill("Đà Nẵng");
     await form
-      .getByRole("button", { name: "CẬP NHẬT CHUYẾN ĐI", exact: true })
+      .getByRole("button", { name: "Cập nhật", exact: true })
       .click();
     await page.waitForURL("**/search?**");
     assert.equal(new URL(page.url()).searchParams.get("city"), "Đà Nẵng");
@@ -325,16 +325,18 @@ fs.mkdirSync(out, { recursive: true });
         .filter({ hasText: "#52" })
         .getByRole("button", { name: "Thử hoàn tiền lại" })
         .count(),
-      1,
+      0,
     );
     assert.match(await pendingRow.innerText(), /Tiền đến sau hạn giữ phòng/);
+    assert.match(await pendingRow.innerText(), /chưa xác nhận tiền đã hoàn/);
+    assert.match(await page.getByRole("row").filter({ hasText: "#52" }).innerText(), /Do hủy đặt phòng/);
     record(
-      "Only VNPAY selectable; pending refund explained, retry only FAILED",
+      "Only VNPAY selectable; refund obligation/history retained without automatic retry",
     );
     for (const width of [390, 768, 1440]) {
       await page.setViewportSize({ width, height: 950 });
       await page.goto(`${base}/properties/7?${trip}`);
-      await page.getByRole("button", { name: "Xem thông tin vị trí" }).click();
+      await page.getByRole("button", { name: "Xem trên bản đồ" }).click();
       await dialog.waitFor();
       assert(
         await page.evaluate(

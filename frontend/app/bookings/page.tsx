@@ -1,20 +1,8 @@
-import { Header } from "../../components/header";
-import { AuthGate } from "../../components/auth-provider";
-import { BookingList } from "../../components/booking-list";
+import { GuestAccountShell } from "../../components/guest/guest-account-shell";
+import { BookingList } from "../../components/shared/booking-list";
 export default function Bookings() {
-  return (
-    <>
-      <Header />
-      <AuthGate>
-        <main id="noi-dung-chinh" tabIndex={-1} className="container account-page">
-          <div className="page-heading">
-            <span className="eyebrow">NHỮNG CHUYẾN ĐI CỦA BẠN</span>
-            <h1>Đơn phòng của tôi</h1>
-            <p>Theo dõi giữ chỗ, thanh toán và trạng thái lưu trú.</p>
-          </div>
-          <BookingList />
-        </main>
-      </AuthGate>
-    </>
-  );
+  return <GuestAccountShell>
+    <div className="page-heading"><span className="eyebrow">QUẢN LÝ CHUYẾN ĐI</span><h1>Đơn phòng của tôi</h1><p>Xem thông tin đặt phòng, thanh toán và lịch lưu trú của bạn.</p></div>
+    <BookingList />
+  </GuestAccountShell>;
 }

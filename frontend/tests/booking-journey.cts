@@ -1,3 +1,4 @@
+const { fixtureContext, fixturePage, canonicalFixturePath } = require("./support/fixture-context.cts");
 const { chromium }: typeof import("playwright") = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"),
@@ -57,7 +58,7 @@ const pageOf = (content) => ({
   const checks = [];
   const errors = [];
   try {
-    const context = await browser.newContext({
+    const context = await fixtureContext(browser, {
       viewport: { width: 390, height: 844 },
       locale: "vi-VN",
     });
@@ -74,7 +75,7 @@ const pageOf = (content) => ({
     await page.route("**/api/v1/**", async (route) => {
       const req = route.request(),
         url = new URL(req.url()),
-        ep = url.pathname.replace("/api/v1/", "");
+        ep = canonicalFixturePath(url.pathname).replace("/api/v1/", "");
       state.requests.push(ep);
       if (req.method() !== "GET" && ep !== "auth/refresh")
         state.writes.push(ep);
@@ -98,7 +99,7 @@ const pageOf = (content) => ({
         return send(
           pageOf(url.searchParams.get("status") ? [] : [state.booking]),
         );
-      if (ep === "properties/7") return send({ id: 7, name: "Cơ sở kiểm thử" });
+      if (ep === "public/properties/7") return send({ id: 7, name: "Cơ sở kiểm thử" });
       if (ep === "room-types/11")
         return send({ id: 11, propertyId: 7, name: "Phòng đôi" });
       if (ep === "rate-plans/22")

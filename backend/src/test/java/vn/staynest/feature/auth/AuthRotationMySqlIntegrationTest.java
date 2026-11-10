@@ -29,9 +29,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@org.springframework.test.annotation.DirtiesContext(classMode = org.springframework.test.annotation.DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(properties = { "spring.jpa.hibernate.ddl-auto=create-drop", "spring.jpa.show-sql=false",
         "spring.sql.init.mode=never", "spring.jpa.open-in-view=false", "logging.level.org.hibernate.SQL=DEBUG", "app.booking.expiry.enabled=false",
-        "app.payment.refund.enabled=false" })
+        "app.payment.refund.enabled=false", "app.auth.cookie.secure=false" })
 @ActiveProfiles("auth-rotation-it")
 @AutoConfigureMockMvc
 @Import(JdbcTestHooks.class)
@@ -139,6 +140,8 @@ class AuthRotationMySqlIntegrationTest {
         var jwt = decoder.decode(result.accessToken());
         assertEquals(user.getEmail(), jwt.getSubject());
         assertEquals("GUEST", jwt.getClaimAsString("role"));
+        assertFalse(response.getCookie("refresh_token").getSecure());
+        assertEquals("Lax", response.getCookie("refresh_token").getAttribute("SameSite"));
         var raw = response.getCookie("refresh_token").getValue();
         assertEquals(1, count(false));
         assertNotEquals(raw, jdbc.queryForObject("SELECT token_hash FROM refresh_tokens WHERE user_id=?",
@@ -151,10 +154,10 @@ class AuthRotationMySqlIntegrationTest {
     void lockedUserCannotLoginOrRefreshOverHttp() throws Exception {
         String raw = token();
         tx.executeWithoutResult(s -> users.findById(user.getId()).orElseThrow().setStatus(User.UserStatus.LOCKED));
-        mvc.perform(post("/api/v1/auth/login").contentType("application/json")
+        mvc.perform(post("/api/v1/auth/guest/login").contentType("application/json")
                 .content("{\"email\":\"" + user.getEmail() + "\",\"password\":\"" + password + "\"}"))
                 .andExpect(status().isUnauthorized()).andExpect(header().doesNotExist("Set-Cookie"));
-        mvc.perform(post("/api/v1/auth/refresh").cookie(new Cookie("refresh_token", raw)))
+        mvc.perform(post("/api/v1/auth/guest/refresh").header("Origin","http://localhost:3001").cookie(new Cookie("refresh_token", raw)))
                 .andExpect(status().isUnauthorized()).andExpect(header().doesNotExist("Set-Cookie"));
         assertEquals(1, count(false));
         assertEquals(0, count(true));
@@ -177,10 +180,10 @@ class AuthRotationMySqlIntegrationTest {
             var results = List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS));
             assertEquals(1, results.stream().filter(Outcome::ok).count());
         }
-        assertEquals(1, count(false));
-        assertEquals(1, count(true));
+        assertEquals(0, count(false));
+        assertEquals(2, count(true));
         assertFalse(refresh(raw).ok());
-        assertEquals(1, count(false));                                                            
+        assertEquals(0, count(false));
     }
 
     @Test

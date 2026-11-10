@@ -16,7 +16,17 @@
     "test:home": "node tests/home-interactions.cts",
     "test:footer": "node tests/footer.cts",
     "typecheck:tests": "tsc -p tsconfig.tests.json",
-    "test:parity": "node tests/agoda-parity.cts"
+    "test:parity": "node tests/agoda-parity.cts",
+    "test:experience": "node tests/property-experience.cts",
+    "test:reviews": "node tests/property-reviews.cts",
+    "test:content-live": "node tests/content-editor-live.cts",
+    "test:parity-api": "node tests/frontend-parity.cts",
+    "test:management-live": "node tests/management-live.cts",
+    "test:media-native": "node tests/media-native-live.cts",
+    "test:stay-review-live": "node tests/stay-review-live.cts",
+    "test:catalog-inventory-live": "node tests/catalog-inventory-live.cts",
+    "test:partner-portal": "node tests/partner-portal.cjs",
+    "lint": "eslint app components lib types tests next.config.ts --max-warnings=0"
   },
   "dependencies": {
     "next": "16.4.3",
@@ -27,6 +37,8 @@
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@typescript-eslint/parser": "^8.72.1",
+    "eslint": "^10.14.0",
     "playwright": "1.62.1",
     "typescript": "~5.9.3"
   },

@@ -17,6 +17,6 @@ public class PaymentExceptionHandler {
         @ExceptionHandler(ActivePaymentConflictException.class)
         public ResponseEntity<ApiResponse<java.util.Map<String, Long>>> handleActivePayment(ActivePaymentConflictException ex) {
                 return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiResponse<>(409,
-                                java.util.Map.of("activePaymentId", ex.getActivePaymentId()), ex.getMessage(), java.time.LocalDateTime.now()));
+                                java.util.Map.of("activePaymentId", ex.getActivePaymentId()), ex.getMessage(), java.time.Instant.now()));
         }
 }

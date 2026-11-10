@@ -1,8 +1,4 @@
-.git
 target
-frontend
-docs
-GTcode
 uploads
 .env*
-**/node_modules
+.mvn

@@ -76,7 +76,9 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http,
+            @org.springframework.beans.factory.annotation.Value("${app.security.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:13006}") String allowedOrigins) throws Exception {
+        var origins = configuredOrigins(allowedOrigins);
         AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
             writeSecurityError(response, HttpStatus.UNAUTHORIZED, "Bạn cần đăng nhập để truy cập");
@@ -91,6 +93,7 @@ public class SecurityConfig {
                         .accessDeniedHandler(forbidden))
 
                 .csrf(csrf -> csrf.disable())
+                .addFilterBefore(new AuthOriginFilter(origins, jsonMapper), org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
 
                 .authorizeHttpRequests(this::authorizeRequests)
 
@@ -106,74 +109,46 @@ public class SecurityConfig {
         return http.build();
     }
 
+    static java.util.Set<String> configuredOrigins(String configured) {
+        var result = new java.util.LinkedHashSet<String>();
+        for (String value : configured.split(",")) {
+            String origin = AuthOriginFilter.origin(value.strip(), false);
+            if (origin == null) throw new IllegalArgumentException("Invalid app.security.allowed-origins");
+            result.add(origin);
+        }
+        if (result.isEmpty()) throw new IllegalArgumentException("Origins must not be empty");
+        return java.util.Set.copyOf(result);
+    }
+
+    @Bean
+    public org.springframework.web.cors.CorsConfigurationSource corsConfigurationSource(
+            @org.springframework.beans.factory.annotation.Value("${app.security.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:13006}") String origins) {
+        var config = new org.springframework.web.cors.CorsConfiguration();
+        config.setAllowedOrigins(java.util.List.copyOf(configuredOrigins(origins)));
+        config.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(java.util.List.of("Authorization", "Content-Type", "Idempotency-Key"));
+        config.setAllowCredentials(true);
+        config.setMaxAge(3600L);
+        var source = new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
+    }
+
     private void authorizeRequests(
             AuthorizeHttpRequestsConfigurer<HttpSecurity>.AuthorizationManagerRequestMatcherRegistry auth) {
         auth
-            .requestMatchers(HttpMethod.GET, "/api/v1/payments/callback/vnpay").permitAll()
-
-            .requestMatchers(HttpMethod.POST,
-                    ApiPaths.PUBLIC_AUTH)
-            .permitAll()
-            .requestMatchers(HttpMethod.GET, "/api/v1/auth/me")
-            .hasAnyRole("GUEST", "PARTNER", "ADMIN")
-
-            .requestMatchers("/api/v1/admin/**")
-            .hasRole("ADMIN")
-            .requestMatchers(HttpMethod.PATCH, "/api/v1/properties/*")
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.DELETE, "/api/v1/properties/*")
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.POST, "/api/v1/properties/*/submit", "/api/v1/properties/*/deactivate")
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.POST, "/api/v1/properties")
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.GET, ApiPaths.PROPERTY_OWNER_READ)
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.GET, "/api/v1/properties/**").permitAll()
-
-            .requestMatchers(HttpMethod.GET,
-                    "/api/v1/room-types/mine", "/api/v1/rate-plans/mine", "/api/v1/availability/mine")
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.POST,
-                    "/api/v1/room-types", "/api/v1/rate-plans", "/api/v1/availability")
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.PATCH, "/api/v1/room-types/*", "/api/v1/rate-plans/*")
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.DELETE, "/api/v1/room-types/*", "/api/v1/rate-plans/*")
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.PUT, "/api/v1/availability/bulk")
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.GET, "/api/v1/room-types/**",
-                    "/api/v1/rate-plans/**", "/api/v1/availability")
-            .permitAll()
-            .requestMatchers(HttpMethod.GET, "/api/v1/reviews/property/**").permitAll()
-            .requestMatchers(HttpMethod.GET, "/api/v1/cancellation-policies/**").permitAll()
-            .requestMatchers(HttpMethod.POST, "/api/v1/cancellation-policies").hasRole("ADMIN")
-            .requestMatchers(HttpMethod.PATCH, "/api/v1/cancellation-policies/*").hasRole("ADMIN")
-            .requestMatchers(HttpMethod.DELETE, "/api/v1/cancellation-policies/*").hasRole("ADMIN")
-            .requestMatchers(HttpMethod.GET, "/api/v1/bookings").hasRole("ADMIN")
-            .requestMatchers(HttpMethod.GET, "/api/v1/bookings/property/*")
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.POST, "/api/v1/bookings/*/check-in",
-                    "/api/v1/bookings/*/complete", "/api/v1/bookings/*/no-show")
-            .hasAnyRole("PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.GET, "/api/v1/bookings/**", "/api/v1/payments/booking/*")
-            .hasAnyRole("GUEST", "PARTNER", "ADMIN")
-            .requestMatchers(HttpMethod.POST, "/api/v1/bookings", "/api/v1/bookings/*/cancel", "/api/v1/payments", "/api/v1/payments/booking/*/resume")
-            .hasAnyRole("GUEST", "PARTNER", "ADMIN")
-
-            .requestMatchers(
-                    ApiPaths.API_DOCUMENTATION)
-            .permitAll()
-
-            .requestMatchers("/upload/**").permitAll()
-            .requestMatchers(HttpMethod.POST, "/api/v1/partners").hasRole("ADMIN")
-            .requestMatchers(HttpMethod.GET, "/api/v1/partners/*").hasRole("ADMIN")
-            .requestMatchers(HttpMethod.PATCH, "/api/v1/partners/*").hasRole("ADMIN")
-            .requestMatchers(HttpMethod.GET, "/api/v1/partners").hasRole("ADMIN")
-            .requestMatchers(HttpMethod.DELETE, "/api/v1/partners/*").hasRole("ADMIN")
-
-            .anyRequest().authenticated();
+            .requestMatchers(HttpMethod.GET, ApiPaths.ROLE_AUTH_SESSION).permitAll()
+            .requestMatchers(HttpMethod.POST, ApiPaths.ROLE_AUTH_POST).permitAll()
+            .requestMatchers(ApiPaths.AUTH_GUEST + "/me").hasRole("GUEST")
+            .requestMatchers(ApiPaths.AUTH_PARTNER + "/me").hasRole("PARTNER")
+            .requestMatchers(ApiPaths.AUTH_ADMIN + "/me").hasRole("ADMIN")
+            .requestMatchers(ApiPaths.GUEST + "/**").hasRole("GUEST")
+            .requestMatchers(ApiPaths.PARTNER + "/**").hasRole("PARTNER")
+            .requestMatchers(ApiPaths.ADMIN + "/**").hasRole("ADMIN")
+            .requestMatchers(HttpMethod.GET, ApiPaths.PUBLIC_READ).permitAll()
+            .requestMatchers(HttpMethod.GET, ApiPaths.MEDIA_BINARY, ApiPaths.VNPAY_IPN).permitAll()
+            .requestMatchers(ApiPaths.API_DOCUMENTATION).permitAll()
+            .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
+            .anyRequest().denyAll();
     }
-
 }

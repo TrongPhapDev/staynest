@@ -18,7 +18,7 @@ const allowed = [
 
 export async function GET(request: NextRequest) {
   const upstream = new URL(
-    "/api/v1/properties/search",
+    "/api/v1/public/properties/search",
     process.env.STAYNEST_API_URL || "http://127.0.0.1:8080",
   );
   for (const key of allowed) {

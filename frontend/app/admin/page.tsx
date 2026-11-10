@@ -1,4 +1,4 @@
-import { AdminOverview } from "../../components/admin";
+import { AdminOverview } from "../../components/admin/admin";
 export default function Admin() {
   return <AdminOverview />;
 }

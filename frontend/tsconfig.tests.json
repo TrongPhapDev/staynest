@@ -9,7 +9,8 @@
     "types": [
       "node"
     ],
-    "moduleDetection": "force"
+    "moduleDetection": "force",
+    "allowImportingTsExtensions": true
   },
   "include": [
     "tests/**/*.cts"

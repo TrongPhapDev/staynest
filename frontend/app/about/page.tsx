@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Header } from "../../components/header";
-import { SiteFooter } from "../../components/site-footer";
-import { Icon } from "../../components/icon";
+import { Header } from "../../components/shared/header";
+import { SiteFooter } from "../../components/shared/site-footer";
+import { Icon } from "../../components/shared/icon";
 export const metadata = { title: "Giới thiệu StayNest" };
 export default function AboutPage() {
   return (
@@ -42,7 +42,7 @@ export default function AboutPage() {
             <Icon name="calendar" size={27} />
             <h2>Thông tin rõ ràng</h2>
             <p>
-              Phân biệt giá tham khảo với tổng giá đã chốt và xem điều kiện hủy
+              Phân biệt giá hiển thị với tổng giá đã chốt và xem điều kiện hủy
               trước khi quyết định.
             </p>
           </div>
@@ -56,18 +56,10 @@ export default function AboutPage() {
           </div>
         </section>
         <section className="container about-demo">
-          <span className="eyebrow">VỀ PHIÊN BẢN BẠN ĐANG XEM</span>
-          <h2>Một dự án đang được phát triển</h2>
-          <p>
-            Bản hiện tại phục vụ trải nghiệm và kiểm thử. Các chỗ nghỉ có nhãn
-            [DEMO] là dữ liệu mẫu. Ảnh điểm đến chỉ minh họa cho thành phố,
-            không phải ảnh của từng chỗ nghỉ.
-          </p>
-          <p>
-            Thanh toán thật chưa được mở trong môi trường demo. Các trạng thái
-            đơn và điều kiện hủy cần được xem trong chi tiết đơn, không suy ra
-            từ một thông báo trên đường dẫn.
-          </p>
+          <span className="eyebrow">TRƯỚC CHUYẾN ĐI</span>
+          <h2>Thông tin rõ ràng cho mỗi kỳ nghỉ</h2>
+          <p>Xem thông tin chỗ nghỉ, điều kiện hủy và tổng giá trước khi xác nhận đặt phòng. Hình ảnh minh họa được ghi chú để bạn dễ phân biệt.</p>
+          <p>Thanh toán hiện dùng môi trường thử nghiệm, không sử dụng thẻ hoặc tiền thật.</p>
           <Link className="text-link" href="/help">
             Xem hướng dẫn sử dụng →
           </Link>

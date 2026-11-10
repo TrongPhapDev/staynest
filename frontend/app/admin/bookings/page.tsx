@@ -1,4 +1,4 @@
-import { BookingList } from "../../../components/booking-list";
+import { BookingList } from "../../../components/shared/booking-list";
 export default function AllBookings() {
   return (
     <>

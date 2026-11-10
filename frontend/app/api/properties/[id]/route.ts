@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { publicGet, positiveId } from "../../../../lib/public-api";
+import { publicGet, positiveId } from "../../../../lib/guest/public-api";
 
 export async function GET(
   request: NextRequest,
@@ -12,9 +12,10 @@ export async function GET(
       { message: "Địa chỉ chỗ nghỉ hoặc trang chưa hợp lệ." },
       { status: 400 },
     );
-  const [property, rooms] = await Promise.all([
-    publicGet(`properties/${id}`),
+  const [property, rooms, experience] = await Promise.all([
+    publicGet(`public/properties/${id}`),
     publicGet(`room-types?propertyId=${id}&page=${page}&size=10`),
+    publicGet(`properties/${id}/experience`),
   ]);
   if (!property.ok)
     return NextResponse.json(
@@ -32,7 +33,12 @@ export async function GET(
       { status: rooms.status },
     );
   return NextResponse.json(
-    { property: property.body.data, rooms: rooms.body.data },
+    {
+      property: property.body.data,
+      rooms: rooms.body.data,
+      experience: experience.ok ? experience.body.data : null,
+      experienceUnavailable: !experience.ok,
+    },
     { headers: { "Cache-Control": "no-store" } },
   );
 }

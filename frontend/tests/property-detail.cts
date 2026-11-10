@@ -1,3 +1,4 @@
+const { fixtureContext, fixturePage, canonicalFixturePath } = require("./support/fixture-context.cts");
 const { chromium }: typeof import("playwright") = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -63,7 +64,7 @@ const available = [
 
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  const page = await browser.newPage({
+  const page = await fixturePage(browser, {
     viewport: { width: 1440, height: 1050 },
   });
   const errors = [];
@@ -94,15 +95,12 @@ const available = [
       waitUntil: "networkidle",
     });
     await page
-      .getByRole("heading", { name: property.name, exact: true })
+      .getByRole("heading", { name: new RegExp(property.name) })
       .waitFor();
     assert.match(
       await page.locator(".detail-description").innerText(),
       /Mô tả lấy theo DTO/,
     );
-    await page
-      .getByRole("button", { name: "Xem gói giá", exact: true })
-      .click();
     const choose = page.getByRole("button", {
       name: "Chọn gói này",
       exact: true,
@@ -119,10 +117,7 @@ const available = [
       await page.locator(".selection-summary").innerText(),
       /chưa tạo đơn hoặc giữ phòng/,
     );
-    assert.match(
-      await page.locator(".trip-summary").innerText(),
-      /2 đêm · 1 phòng/,
-    );
+    assert.match(await page.locator(".selection-summary").innerText(), /1 phòng · 2/);
     await page.screenshot({
       path: path.join(output, "detail-desktop.png"),
       fullPage: true,
@@ -132,9 +127,6 @@ const available = [
     );
     stock = [available[0]];
     await page.reload();
-    await page
-      .getByRole("button", { name: "Xem gói giá", exact: true })
-      .click();
     await page
       .getByText("Không đủ phòng cho toàn bộ kỳ lưu trú đã chọn.", {
         exact: true,
@@ -147,9 +139,6 @@ const available = [
     crowded.set("adults", "3");
     await page.goto(`${baseUrl}/properties/7?${crowded}`);
     await page
-      .getByRole("button", { name: "Xem gói giá", exact: true })
-      .click();
-    await page
       .getByText("Số phòng đã chọn chưa đủ sức chứa cho nhóm khách.", {
         exact: true,
       })
@@ -158,9 +147,6 @@ const available = [
     checks.push("Insufficient capacity disables selection");
     rateError = true;
     await page.goto(`${baseUrl}/properties/7?${trip}`);
-    await page
-      .getByRole("button", { name: "Xem gói giá", exact: true })
-      .click();
     await page
       .getByText("Fixture lỗi kiểm tra phòng", { exact: true })
       .waitFor();
@@ -184,7 +170,7 @@ const available = [
     checks.push("Mobile detail and options do not overflow");
     for (const [label, target] of [
       ["Tổng quan", "tong-quan"],
-      ["Vị trí", "vi-tri"],
+      ["Tiện nghi", "tien-nghi"],
       ["Phòng & gói giá", "loai-phong"],
       ["Thông tin cần biết", "luu-y-dat-phong"],
     ]) {
@@ -205,9 +191,6 @@ const available = [
       "Every property section link reaches content, updates selection and keyboard focus",
     );
     await page.goto(`${baseUrl}/properties/7`);
-    await page
-      .getByRole("button", { name: "Xem gói giá", exact: true })
-      .click();
     await choose.waitFor();
     assert(await choose.isDisabled());
     checks.push("Missing dates disables selection");

@@ -33,6 +33,7 @@ public class CustomUserDetailsService implements UserDetailsService {
                                                        
                                       
                                                                        
+                .accountLocked(user.getStatus() != vn.staynest.feature.user.User.UserStatus.ACTIVE)
                 .build();
     }
 }

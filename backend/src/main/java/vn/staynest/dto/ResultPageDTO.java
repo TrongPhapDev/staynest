@@ -21,7 +21,8 @@ public record ResultPageDTO<T>(
             long totalElements) {
                                          
                                                                     
-        int totalPages = (int) Math.ceil((double) totalElements / pageSize);
+        if(page<0 || pageSize<1 || totalElements<0)throw new IllegalArgumentException("Invalid pagination metadata");
+        int totalPages = Math.toIntExact(totalElements/pageSize+(totalElements%pageSize==0?0:1));
         Meta meta = new Meta(page, pageSize, totalElements, totalPages);
         return new ResultPageDTO<>(meta, content);
 

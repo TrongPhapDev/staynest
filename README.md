@@ -22,6 +22,14 @@
 
 </div>
 
+## Các khu vực đăng nhập
+
+- Khách: `/login` → `/bookings`, `/account`.
+- Đối tác: `/partner/login` → `/partner/overview`, quản lý cơ sở thuộc quyền sở hữu.
+- Quản trị: `/admin/login` → `/admin`, quản trị hệ thống.
+
+Ba portal có phiên riêng; Admin không đăng nhập qua Partner. API hiện hành dùng `/api/v1/public`, `/guest`, `/partner`, `/admin` và `/auth/{role}`. Xem [API contract](docs/system/API_SPEC.md) và [kiến trúc](docs/system/ARCHITECTURE.md).
+
 ## Tổng quan
 
 **StayNest** là dự án cá nhân xây dựng backend cho một hệ thống đặt phòng trực tuyến — Online Travel Agency (OTA). Dự án hướng đến quy trình từ quản lý chỗ nghỉ, tìm phòng theo ngày lưu trú, giữ phòng và đặt chỗ đến thanh toán, hủy đơn và đánh giá.
@@ -208,14 +216,16 @@ Sau khi ứng dụng khởi động, mở:
 
 API dùng prefix `/api/v1`. Swagger phản ánh endpoint có trong mã nguồn hiện tại.
 
-| Method | Endpoint hiện có trong controller | Chức năng |
+| Method | Endpoint | Chức năng |
 |---|---|---|
-| `POST` | `/api/v1/auth/register` | Đăng ký Guest |
-| `POST` | `/api/v1/auth/refresh` | Cấp lại access token |
-| `POST` | `/api/v1/auth/logout` | Thu hồi refresh token |
-| `GET` | `/api/v1/auth/me` | Thông tin người dùng |
+| POST | `/api/v1/auth/guest/register` | Đăng ký Guest |
+| POST | `/api/v1/auth/{guest|partner|admin}/login` | Đăng nhập đúng portal |
+| POST | `/api/v1/auth/{guest|partner|admin}/refresh` | Rotate phiên của portal |
+| POST | `/api/v1/auth/{guest|partner|admin}/logout` | Đăng xuất riêng portal |
+| GET | `/api/v1/auth/{guest|partner|admin}/me` | Hồ sơ hiện tại qua Bearer |
+| GET | `/api/v1/auth/{guest|partner|admin}/session` | Xác minh session read-only |
 
-Luồng Auth đang được hoàn thiện: `POST /api/v1/auth/login` đã có logic service, chưa được expose trong controller. Các endpoint trên cần tiếp tục kiểm thử chức năng và security.
+Danh sách API đầy đủ và quyền ở [API_SPEC](docs/system/API_SPEC.md). Các URL auth chung trước đây đã đóng.
 
 ## Kiểm thử
 
@@ -244,7 +254,8 @@ Test feature hiện phần lớn là placeholder; test chạy qua chưa chứng 
 - [ ] Triển khai Partner, kiểm duyệt Property, Room Type, Rate Plan và chính sách hủy.
 - [ ] Quản lý inventory theo ngày, cập nhật capacity và tìm kiếm theo kỳ lưu trú.
 - [ ] Tạo booking, snapshot giá/chính sách, giữ phòng, hủy và expiry.
-- [ ] Payment attempts, callback idempotent, đối soát và refund.
+- [x] Payment attempts, callback idempotent và tiếp tục thanh toán sandbox.
+- [ ] Backlog ngoài MVP: API đối soát và hoàn tiền tự động.
 - [ ] Promotion, review và upload ảnh gắn với quyền sở hữu.
 - [ ] Bổ sung test nghiệp vụ, test cạnh tranh và migration quản lý schema.
 - [ ] Xây dựng frontend Next.js để sử dụng API.

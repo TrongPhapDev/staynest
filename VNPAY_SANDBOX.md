@@ -1,32 +1,55 @@
-# VNPAY sandbox
+# VNPAY sandbox — phạm vi MVP
 
-StayNest tạo URL thanh toán sandbox và nhận GET IPN tại `/api/v1/payments/callback/vnpay`. Không sử dụng adapter này cho thanh toán thật.
+StayNest chỉ phát triển và kiểm thử bằng merchant/thẻ sandbox, không tiền thật.
 
-## Cấu hình local
+## Luồng được hỗ trợ
 
-Trong `.env` (không commit): đặt `VNPAY_ENABLED=true`, `VNPAY_TERMINAL` và `VNPAY_SECRET` theo email merchant sandbox. Compose chuyển các giá trị này vào backend. Chạy lại `docker compose up --build -d backend` sau khi sửa code/cấu hình.
+1. Booking PENDING giữ phòng15phút; server chốt giá và số tiền.
+2. POST /api/v1/payments tạo attempt và URL sandbox có HMAC-SHA512.
+3. VNPAY gọi GET /api/v1/payments/callback/vnpay; server kiểm chữ ký, merchant, reference, amount và trạng thái.
+4. Kết quả hợp lệ, đúng hạn: Payment SUCCESS và Booking CONFIRMED trong transaction. IPN lặp không trừ tồn kho hay xác nhận lại.
+5. Return URL chỉ hiển thị kết quả lấy từ backend; không tự tin query string của trình duyệt.
+6. Attempt PENDING có thể tiếp tục qua POST /api/v1/payments/booking/{bookingId}/resume.
 
-Return URL mặc định là `http://localhost:3001/payment/return?bookingId=...`; chỉ trình duyệt của người test dùng URL này. Trang Return đọc Booking/Payment từ API, không dùng query `vnp_ResponseCode` để xác nhận đơn.
+## Cấu hình và chạy local
 
-IPN cần URL HTTPS công khai. Chạy `node scripts/vnpay-ipn-proxy.cjs`, sau đó mở tunnel tới `http://127.0.0.1:18081` và cấu hình URL nhận được + `/api/v1/payments/callback/vnpay` trong **VNPAY gateway SIT Testing → Cấu hình IPN URL → Sửa → Cập nhật**. Proxy chỉ cho phép GET đúng path này, không công khai các API khác. Không mở tunnel thẳng vào backend.
+.env riêng giữ VNPAY_ENABLED=true, VNPAY_TERMINAL, VNPAY_SECRET; không commit secret. Script scripts/start-local-sandbox.ps1 đọc merchant và chạy backend JAR trực tiếp. Backend dùng MySQL native theo cấu hình datasource hiện có; không cần Docker để test VNPAY.
 
-Quick Tunnel đổi URL khi khởi động lại; phải cập nhật lại SIT. Muốn dùng lâu dài cần tên miền/tunnel hoặc môi trường deploy ổn định. Giữ cả Docker, proxy và tunnel chạy khi kiểm thử.
+IPN cần HTTPS công khai: chạy scripts/vnpay-ipn-proxy.cjs với VNPAY_IPN_BACKEND trỏ đúng cổng Java loopback, rồi tunnel tới proxy18081. Chỉ công khai GET đúng endpoint callback. Lưu URL tunnel + /api/v1/payments/callback/vnpay tại VNPAY SIT → Cấu hình IPN URL. Quick Tunnel đổi tên phải cập nhật lại. Giữ Java/proxy/tunnel chạy trong lúc thanh toán.
 
-## Luồng và giới hạn
+## Hoàn tiền nằm ngoài MVP
 
-1. API tạo payment attempt, commit reference/số tiền trước khi gọi adapter.
-2. Adapter tạo URL HMAC-SHA512 từ số tiền DB nhân100, VND, reference và hạn giữ phòng; chưa xác nhận đã nhận tiền.
-3. VNPAY gọi IPN. Backend kiểm chữ ký, terminal, tham số trùng, amount và kết quả hai mã response/status trước khi gọi lõi transaction.
-4. Lõi khóa Booking/payment, xử lý expiry và replay; callback trùng không trừ kho hoặc xác nhận lại.
-5. IPN trả JSON theo giao thức VNPAY: 00 cập nhật, 02 đã xử lý, 01 không thấy reference, 04 amount sai, 97 chữ ký/fields sai, 99 lỗi xử lý có thể retry.
+Đã gỡ API merchant querydr/refund, Admin reconcile/refund-retry, worker/backoff gửi hoàn tiền và nút retry. Không có cấu hình để vô tình bật các phần này.
 
-Hiện chỉ tích hợp **khởi tạo thanh toán + IPN sandbox**. Chưa có VNPAY query/reconciliation API hoặc chuyển tiền refund thật. Late/duplicate payment vẫn được lõi đưa vào hàng đợi hoàn tiền; không coi REFUND_PENDING là đã hoàn tiền.
+Hủy đơn đã trả tiền, thanh toán trùng hoặc tiền đến muộn vẫn ghi REFUND_PENDING, refundAmount, refundReason, refundRef theo nghiệp vụ và giữ lịch sử. Trạng thái này nghĩa là **cần xử lý hoàn tiền**, không chứng minh tiền đã hoàn. Không có thao tác MVP tự chuyển sang REFUNDED. Các cột/trạng thái lịch sử REFUNDED/REFUND_FAILED vẫn giữ để không mất dữ liệu cũ; stats đọc lịch sử như trước.
 
-## Bằng chứng local 02/11/2026
+Tích hợp hoàn tiền tự động là backlog, không phải điều kiện hoàn thành MVP. Email merchant sandbox hiện có đủ để test thanh toán/IPN; không yêu cầu xin thêm quyền hay merchant production.
 
-- 374 unit/MVC PASS, gồm 7 ca adapter/ACK mới; mock không chứng minh ngân hàng đã gửi IPN.
-- Giao dịch thẻ NCB test được VNPAY xử lý: Booking5 CONFIRMED, Payment2 SUCCESS450000VND, acceptedPaymentId2. Server nhận IPN thật qua tunnel, không set status bằng SQL.
-- Gửi lại query đã ký thật trả02; sửa amount nhưng giữ chữ ký trả97; đơn vẫn CONFIRMED.
-- Docker kiểm thêm idempotency đặt đơn, wrong owner404, giảm kho một lần và hủy lặp không hoàn kho hai lần. Guest/Partner/Admin đăng nhập và dashboard qua frontend Docker PASS.
+## Kiểm thử
 
-Log và response chi tiết lưu riêng trong target/structure03, không commit session URL/token/merchant secret. Tài liệu giao thức: [VNPAY Payment](https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html).
+Giữ các test ký URL/callback, duplicate, sai amount/signature, resume, expiry, cancellation và late/duplicate payment tạo yêu cầu cần hoàn. Test dispatch/query/refund tự động đã bỏ cùng feature; không tính số PASS lịch sử của chúng vào bản hiện tại. Bằng chứng mới: target/payment-mvp-tests.log và target/payment-mvp-mysql.log. Không lấy unit/mock làm bằng chứng giao dịch sandbox mới thành công.
+
+Giao thức: https://sandbox.vnpayment.vn/apis/docs/thanh-toan-pay/pay.html
+
+
+## Môi trường nghiệm thu riêng không Docker
+
+`scripts/start-sandbox-verification.ps1` tạo datadir/port MySQL riêng và schema staynest_sandbox_verify, chạy JAR bằng dev,migrations và bind127.0.0.1. Không dùng DB3306 hay xóa/tự migrate dữ liệu app. User mẫu của DatabaseSeeder chỉ trong môi trườngdev/test. Chạy frontend trỏ backend riêng, proxycallback và cloudflared với endpoint sandbox; cần cập nhật IPN URL mới tại SIT trước hoàn tất thẻtest.
+
+`scripts/stop-sandbox-verification.ps1 -RunDirectory <đường dẫn run>` chỉ dừng PID/commandline đúng manifest, MySQL shutdown sạch; giữ logs/datadir, không xóa volume/file app. PowerShellsyntax đã kiểm; startup đã chạy thành công V1+validate và tạo catalog quaAPI.
+
+05/11: browser đã tới NCBTest cho Booking1/Payment1,10000VND trong DBriêng; chưa hoàn tất/nhậnIPN. Chờ user lưu IPN mới theo async question. Hồ sơ acceptance ở target/sandbox-live-61699f55f19a/acceptance.json; không lấy màn hình nhập thẻ làm bằng chứng SUCCESS. Đơn hết15phút phải tạo mới, không sửaSQLhayTTL.
+
+
+## Kết quả cuối05/11 — PASS
+
+Các ghi chú đang chờ ở trên là lịch sử. User đã cập nhật IPN và xác nhận điều khoản. Lượt thẻ NCB/OTP mẫu hoàn tất trên sandbox, Return hiện “Đơn đã xác nhận thanh toán”.
+
+- Booking1 hết hạn bình thường; không kéoTTL hoặc sửaSQL.
+- Booking2: CONFIRMED, total10000VND, confirmed_payment_id2, expires_atNULL.
+- Payment2: SUCCESS, amount10000VND, transaction_ref15726517.
+- Inventory3phòng, còn2; IPN không trừ lần nữa.
+- DB đã ghi nhận CONFIRMED trước khi diagnostic gọi lạicallback, chứng minh luồng serverIPN đã xử lý; Returnpage chỉ đọc trạng thái.
+- Gọi lặp payload VNPAY đã ký trả02; sửaamount nhưng giữ chữ ký trả97; payment/booking/stock giữ nguyên.
+
+Evidence target/sandbox-live-61699f55f19a/acceptance.json. Bằng chứng chỉ cho môi trường kiểm thử riêng, không phải DBứng dụng cũ/production. Không querydr/refund tự động, không Docker, không commitpush. Môi trường Java/MySQLnative/Next/proxy/tunnel đang giữ để xem đơn; stop bằng stop-sandbox-verification.ps1 với runpath này nếu không dùng nữa. QuickTunnel khi đổi tên phải cập nhậtSIT.

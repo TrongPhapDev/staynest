@@ -1,3 +1,4 @@
+const { fixtureContext, fixturePage, canonicalFixturePath } = require("./support/fixture-context.cts");
 const { chromium }: typeof import("playwright") = require("playwright");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -7,7 +8,7 @@ const output = path.resolve(__dirname, "../test-results/ux-refinement");
 fs.mkdirSync(output, { recursive: true });
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  const page = await browser.newPage({
+  const page = await fixturePage(browser, {
     viewport: { width: 1440, height: 1000 },
   });
   const errors = [],

@@ -1,3 +1,4 @@
+const {roleEndpoint, loginPath} = require("./support/live-routes.cts");
                                                                                   
 const { chromium }: typeof import("playwright") = require("playwright");
 const assert = require("node:assert/strict");
@@ -14,7 +15,7 @@ if (
   new URL(backend).hostname !== "127.0.0.1" ||
   new URL(front).hostname !== "127.0.0.1" ||
   new URL(backend).port !== "18080" ||
-  new URL(front).port !== "13000"
+  new URL(front).port !== "13006"
 )
   throw new Error("Refusing non-isolated ports");
 const output = path.resolve(__dirname, "../test-results");
@@ -31,7 +32,7 @@ const date = (offset) => {
     .slice(0, 10);
 };
 async function api(endpoint, method = "GET", body, token = undefined, extra = {}) {
-  const response = await fetch(`${backend}/api/v1/${endpoint}`, {
+  const response = await fetch(`${backend}/api/v1/${roleEndpoint(endpoint, method, body, token)}`, {
     signal: AbortSignal.timeout(20000),
     method,
     headers: {
@@ -56,7 +57,7 @@ async function login(email) {
   const checks = [];
   const admin = await login("admin@staynest.vn");
   const existingPartners = await api(
-    "partners?size=50",
+    "admin/partners?size=50",
     "GET",
     undefined,
     admin,
@@ -64,15 +65,15 @@ async function login(email) {
   const partner =
     existingPartners.content.find((row) => row.userId === 2) ||
     (await api(
-      "partners",
+      "admin/partners",
       "POST",
       { userId: 2, companyName: "Frontend isolated partner" },
       admin,
     ));
-  await api(`partners/${partner.id}`, "PATCH", { status: "ACTIVE" }, admin);
+  await api(`admin/partners/${partner.id}`, "PATCH", { status: "ACTIVE" }, admin);
   const owner = await login("partner@staynest.vn");
   const property = await api(
-    "properties",
+    "partner/properties",
     "POST",
     {
       name: `StayNest nghiệm thu ${Date.now()}`,
@@ -86,7 +87,7 @@ async function login(email) {
     owner,
   );
   const policy = await api(
-    "cancellation-policies",
+    "admin/cancellation-policies",
     "POST",
     {
       name: "Hủy miễn phí trước24h",
@@ -183,10 +184,10 @@ async function login(email) {
     assert(
       cookies.some(
         (c) =>
-          c.name === "refresh_token" &&
+          c.name === "guest_refresh_token" &&
           c.httpOnly &&
           c.sameSite === "Lax" &&
-          c.path === "/api/v1/auth",
+          c.path === "/",
       ),
     );
     assert.equal(
@@ -219,18 +220,16 @@ async function login(email) {
     await page
       .locator(".property-card")
       .filter({ hasText: property.name })
-      .getByRole("link", { name: "Xem chỗ nghỉ & phòng →" })
+      .getByRole("link", { name: "Xem chỗ nghỉ & phòng" })
       .click();
     await page
       .getByRole("heading", { name: property.name, exact: true })
       .waitFor();
-    await page
-      .getByRole("button", { name: "Xem gói giá", exact: true })
-      .click();
+    await page.getByRole("button", {name:"Ẩn gói giá",exact:true}).waitFor();
     await page
       .getByRole("button", { name: "Chọn gói này", exact: true })
       .click();
-    await page.getByRole("link", { name: "Tiếp tục đặt phòng →" }).click();
+    await page.getByRole("link", { name: "Tiếp tục đặt phòng" }).click();
     await page.getByLabel("Số điện thoại", { exact: true }).fill("0900000000");
     await page
       .getByRole("button", { name: "Tạo đơn & xem tổng tiền", exact: true })
@@ -270,20 +269,24 @@ async function login(email) {
     checks.push(
       "Reload rotates refresh cookie and restores authenticated booking view",
     );
-    await page
-      .getByRole("button", { name: "Tiếp tục thanh toán", exact: true })
-      .click();
-    await page
-      .getByRole("alert")
-      .filter({ hasText: /chưa khả dụng|chưa được cấu hình|Dịch vụ đang bận/ })
-      .waitFor();
-    assert.equal(
-      await page.locator(".booking-title .status-badge").innerText(),
-      "Đang chờ",
-    );
-    checks.push(
-      "Unconfigured real gateway fails safely; UI does not confirm payment",
-    );
+    const paymentResponse = page.waitForResponse(r => r.url().endsWith("/api/v1/guest/payments") && r.request().method() === "POST");
+    await page.getByRole("button", {name:"Tiếp tục thanh toán",exact:true}).click();
+    const payment = await paymentResponse;
+    if (payment.ok()) {
+      if(payment.status() !== 202) {
+        await page.waitForURL(url => url.hostname === "sandbox.vnpayment.vn");
+        await page.goto(front + `/bookings/${bookingId}`);
+      }
+      const history = await context.request.get(front + `/api/v1/guest/payments/booking/${bookingId}`);
+      assert.equal(history.status(), 200);
+      assert.equal((await history.json()).data.attempts.content[0].paymentStatus, "PENDING");
+      checks.push("Configured sandbox gateway opens checkout; returning without payment does not confirm the booking");
+    } else {
+      assert.equal(payment.status(), 503);
+      await page.getByRole("alert").filter({hasText:/chưa khả dụng|chưa được cấu hình|Dịch vụ đang bận/}).waitFor();
+      checks.push("Unavailable gateway fails safely without confirming the booking");
+    }
+    await page.locator(".booking-title .status-badge").filter({hasText:"Đang chờ"}).waitFor();
     await page
       .getByRole("button", { name: "Yêu cầu hủy đơn", exact: true })
       .click();
@@ -322,9 +325,8 @@ async function login(email) {
       ),
     );
     await page.goto(front + "/admin");
-    await page
-      .getByRole("heading", { name: "Bạn không có quyền vào khu vực này" })
-      .waitFor();
+    await page.waitForURL("**/admin/login?next=*");
+    await page.goto(front + "/bookings");
     checks.push("Real Guest session cannot open Admin");
     await page.locator(".account-menu summary").click();
     await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
@@ -334,10 +336,11 @@ async function login(email) {
     checks.push(
       "Real logout removes session and protected route returns to login",
     );
+    await page.goto(front + "/partner/login?next=/partner");
     await page.getByLabel("Email", { exact: true }).fill("partner@staynest.vn");
     await page.getByLabel("Mật khẩu", { exact: true }).fill("Password123!");
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-    await page.waitForURL(front + "/bookings");
+    await page.waitForURL(front + "/partner");
     await page.goto(
       `${front}/partner/inventory?propertyId=${property.id}&roomTypeId=${room.id}`,
     );
@@ -379,8 +382,8 @@ async function login(email) {
     checks.push("Real Partner reloads version and saves corrected inventory");
     await page.locator(".account-menu summary").click();
     await page.getByRole("button", { name: "Đăng xuất", exact: true }).click();
-    await page.waitForURL(front + "/");
-    await page.goto(front + "/login?next=/admin");
+    await page.waitForURL(front + "/partner/login");
+    await page.goto(front + "/admin/login?next=/admin");
     await page.getByLabel("Email", { exact: true }).fill("admin@staynest.vn");
     await page.getByLabel("Mật khẩu", { exact: true }).fill("Password123!");
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();

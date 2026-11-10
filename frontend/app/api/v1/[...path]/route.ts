@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import { authCookieHeader } from "../../../../lib/shared/auth-cookie-routing";
 
                                                                                     
-const families =
-  /^(auth\/(register|login|refresh|logout|me)|properties(?:\/.*)?|room-types(?:\/.*)?|rate-plans(?:\/.*)?|availability(?:\/mine|\/bulk)?|cancellation-policies(?:\/\d+)?|partners(?:\/\d+)?|bookings(?:\/.*)?|payments(?:\/.*)?|admin\/(stats|properties(?:\/.*)?|cancellation-policies|payments\/\d+\/refund-retry))$/;
+const families = /^(auth\/(?:guest\/(?:register|login|refresh|logout|me|session)|(?:partner|admin)\/(?:login|refresh|logout|me|session))|(?:guest|partner|admin)\/(?:users|partners|properties|room-types|rate-plans|availability|cancellation-policies|bookings|payments|promotions|reviews|media|stats)(?:\/[-a-zA-Z0-9]+)*|public\/(?:properties|room-types|rate-plans|availability|cancellation-policies|reviews|site-content|amenities)(?:\/[-a-zA-Z0-9]+)*|media\/\d+|payments\/callback\/vnpay)$/;
 
 async function proxy(
   request: NextRequest,
@@ -47,18 +47,42 @@ async function proxy(
       const value = request.headers.get(key);
       if (value) headers.set(key, value);
     }
+    const portal = /^(guest|partner|admin)\//.exec(endpoint)?.[1];
+    if (portal && !headers.has("authorization")) {
+      const access = request.cookies.get(`${portal}_token`);
+      if (access) headers.set("authorization", `Bearer ${access.value}`);
+    }
+    if (/^media\/\d+$/.test(endpoint) && !headers.has("authorization")) {
+      const referer = request.headers.get("referer");
+      if (referer) {
+        const page = new URL(referer);
+        if (page.origin === request.nextUrl.origin) {
+          const role = /^\/(partner|admin)(?:\/|$)/.exec(page.pathname)?.[1] || "guest";
+          const access = request.cookies.get(`${role}_token`);
+          if (access) headers.set("authorization", `Bearer ${access.value}`);
+        }
+      }
+    }
     if (endpoint.startsWith("auth/")) {
-      const cookie = request.cookies.get("refresh_token");
-      if (cookie) headers.set("cookie", `refresh_token=${cookie.value}`);
+      const origin = request.headers.get("origin");
+      if (origin) headers.set("origin", origin);
+      const cookie = authCookieHeader(endpoint, name => request.cookies.get(name)?.value);
+      if (cookie) headers.set("cookie", cookie);
     }
     const response = await fetch(upstream, {
       method: request.method,
       headers,
-      body: request.method === "GET" ? undefined : await request.text(),
+      body: request.method === "GET" ? undefined : await request.arrayBuffer(),
       cache: "no-store",
       redirect: "manual",
       signal: AbortSignal.timeout(20000),
     });
+    if (/^media\/\d+$/.test(endpoint) && response.ok) {
+      return new NextResponse(response.body, { headers: {
+        "Content-Type": response.headers.get("content-type") || "application/octet-stream",
+        "Cache-Control": "no-cache", "X-Content-Type-Options": "nosniff",
+      }});
+    }
     const body = await response.json().catch(() => null);
     const status =
       response.status >= 300 && response.status < 400 ? 502 : response.status;

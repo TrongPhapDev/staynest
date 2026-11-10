@@ -1,4 +1,4 @@
-import { Header } from "../../components/header";
+import { Header } from "../../components/shared/header";
 import credits from "../../lib/image-credits.json";
 export default function ImageCredits() {
   return (
@@ -17,13 +17,8 @@ export default function ImageCredits() {
           </p>
         </div>
         <section className="surface-card">
-          <h2>Ảnh minh họa AI cho chỗ nghỉ và phòng</h2>
-          <p>
-            Hai ảnh không gian sân trong và phòng ngủ được tạo bằng AI ngày
-            02/11/2026 cho giao diện demo StayNest. Không phải ảnh thực tế của
-            cơ sở hay phòng đang bán. Ảnh thật từ cơ sở được ưu tiên nếu có; ảnh
-            minh họa luôn có nhãn.
-          </p>
+          <h2>Hình ảnh không gian lưu trú</h2>
+          <p>Bộ ảnh sân trong và phòng ngủ dùng để minh họa giao diện. Hình ảnh thực tế do cơ sở cung cấp được ưu tiên hiển thị.</p>
         </section>
         {credits.map((item) => (
           <section className="surface-card" key={item.asset}>

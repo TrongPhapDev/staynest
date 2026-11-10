@@ -47,7 +47,10 @@ CLAUDE.md
 .agents/
 /backdate_commits_staynest.ps1
 
-### Private project documents ###
+### Test results & scratch ###
+test-results/
+*.bak
+*.log
 /*.docx
 /frontend/DEMO_DATA.md
 /frontend/HANDOFF.md

@@ -21,12 +21,18 @@ public class JwtConfig {
 
                                                 
                                                          
+    private byte[] secretBytes() {
+        if(jwtSecret==null || jwtSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8).length<32)
+            throw new IllegalArgumentException("JWT secret must contain at least 32 UTF-8 bytes");
+        return jwtSecret.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
     @Bean
     public JwtEncoder jwtEncoder() {
                                                            
                                                            
         var secretKey = new SecretKeySpec(
-                jwtSecret.getBytes(),                          
+                secretBytes(),                          
                 "HmacSHA256"                           
         );
 
@@ -44,7 +50,7 @@ public class JwtConfig {
     @Bean
     public JwtDecoder jwtDecoder() {
         var secretKey = new SecretKeySpec(
-                jwtSecret.getBytes(),
+                secretBytes(),
                 "HmacSHA256");
 
                                                                                 

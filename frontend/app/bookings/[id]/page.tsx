@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
-import { Header } from "../../../components/header";
-import { AuthGate } from "../../../components/auth-provider";
-import { BookingDetail } from "../../../components/booking-detail";
+import { Header } from "../../../components/shared/header";
+import { AuthGate } from "../../../components/shared/auth-provider";
+import { BookingDetail } from "../../../components/shared/booking-detail";
 export default async function BookingPage({
   params,
 }: {

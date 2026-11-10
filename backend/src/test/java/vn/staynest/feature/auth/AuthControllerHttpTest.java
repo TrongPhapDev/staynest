@@ -1,6 +1,8 @@
 package vn.staynest.feature.auth;
 
-import vn.staynest.feature.auth.web.AuthController;
+import vn.staynest.feature.auth.guest.GuestAuthController;
+import vn.staynest.feature.auth.partner.PartnerAuthController;
+import vn.staynest.feature.auth.admin.AdminAuthController;
 
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,7 +34,7 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(AuthController.class)
+@WebMvcTest({GuestAuthController.class, PartnerAuthController.class, AdminAuthController.class})
 @Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
 class AuthControllerHttpTest {
     private static final String EMAIL = "test@example.com";
@@ -60,10 +62,10 @@ class AuthControllerHttpTest {
 
     @Test
     void login_validRequest_returns200AndSafeResponse() throws Exception {
-        when(authService.login(any(LoginRequest.class), any(HttpServletResponse.class)))
+        when(authService.loginForPortal(any(LoginRequest.class), any(HttpServletResponse.class), eq(vn.staynest.feature.auth.AuthPortal.GUEST)))
                 .thenReturn(new LoginResponse("test-access-token", 900L, user()));
 
-        mockMvc.perform(post("/api/v1/auth/login")
+        mockMvc.perform(post("/api/v1/auth/guest/login")
                 .contentType(MediaType.APPLICATION_JSON).content(LOGIN_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.statusCode").value(200))
@@ -72,15 +74,15 @@ class AuthControllerHttpTest {
                 .andExpect(jsonPath("$.data.user.email").value(EMAIL))
                 .andExpect(jsonPath("$.data.refreshToken").doesNotExist());
 
-        verify(authService).login(eq(new LoginRequest(EMAIL, "password123")),
-                any(HttpServletResponse.class));
+        verify(authService).loginForPortal(eq(new LoginRequest(EMAIL, "password123")),
+                any(HttpServletResponse.class), eq(vn.staynest.feature.auth.AuthPortal.GUEST));
     }
 
     @Test
     void loginLockedAccountIs401WithSafeMessageAndNoCookie() throws Exception {
-        when(authService.login(any(), any()))
+        when(authService.loginForPortal(any(), any(), eq(vn.staynest.feature.auth.AuthPortal.GUEST)))
                 .thenThrow(new org.springframework.security.authentication.LockedException("internal status detail"));
-        mockMvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN_JSON))
+        mockMvc.perform(post("/api/v1/auth/guest/login").contentType(MediaType.APPLICATION_JSON).content(LOGIN_JSON))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("Thông tin đăng nhập không hợp lệ"))
                 .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE));
@@ -88,10 +90,10 @@ class AuthControllerHttpTest {
 
     @Test
     void login_badCredentials_returns401() throws Exception {
-        when(authService.login(any(LoginRequest.class), any(HttpServletResponse.class)))
+        when(authService.loginForPortal(any(LoginRequest.class), any(HttpServletResponse.class), eq(vn.staynest.feature.auth.AuthPortal.GUEST)))
                 .thenThrow(new BadCredentialsException("Internal authentication detail"));
 
-        mockMvc.perform(post("/api/v1/auth/login")
+        mockMvc.perform(post("/api/v1/auth/guest/login")
                 .contentType(MediaType.APPLICATION_JSON).content(LOGIN_JSON))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.statusCode").value(401))
@@ -100,7 +102,7 @@ class AuthControllerHttpTest {
 
     @Test
     void login_missingFields_returns400BeforeService() throws Exception {
-        mockMvc.perform(post("/api/v1/auth/login")
+        mockMvc.perform(post("/api/v1/auth/guest/login")
                 .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.statusCode").value(400));
@@ -109,7 +111,7 @@ class AuthControllerHttpTest {
 
     @Test
     void me_withoutToken_returns401BeforeController() throws Exception {
-        mockMvc.perform(get("/api/v1/auth/me"))
+        mockMvc.perform(get("/api/v1/auth/guest/me"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string(HttpHeaders.WWW_AUTHENTICATE, "Bearer"))
                 .andExpect(jsonPath("$.statusCode").value(401));
@@ -119,20 +121,20 @@ class AuthControllerHttpTest {
     @Test
     void me_withGuestToken_returnsCurrentUser() throws Exception {
         when(jwtDecoder.decode("valid-token")).thenReturn(jwt("valid-token", "GUEST"));
-        when(authService.getMe(EMAIL)).thenReturn(user());
+        when(authService.getMeForPortal(EMAIL, vn.staynest.feature.auth.AuthPortal.GUEST)).thenReturn(user());
 
-        mockMvc.perform(get("/api/v1/auth/me")
+        mockMvc.perform(get("/api/v1/auth/guest/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer valid-token"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.email").value(EMAIL));
-        verify(authService).getMe(EMAIL);
+        verify(authService).getMeForPortal(EMAIL, vn.staynest.feature.auth.AuthPortal.GUEST);
     }
 
     @Test
     void me_withInvalidToken_returns401() throws Exception {
         when(jwtDecoder.decode("invalid-token")).thenThrow(new BadJwtException("Invalid token"));
 
-        mockMvc.perform(get("/api/v1/auth/me")
+        mockMvc.perform(get("/api/v1/auth/guest/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.statusCode").value(401));
@@ -144,7 +146,7 @@ class AuthControllerHttpTest {
         when(jwtDecoder.decode("unknown-role-token"))
                 .thenReturn(jwt("unknown-role-token", "UNKNOWN"));
 
-        mockMvc.perform(get("/api/v1/auth/me")
+        mockMvc.perform(get("/api/v1/auth/guest/me")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer unknown-role-token"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.statusCode").value(403));
@@ -160,7 +162,7 @@ class AuthControllerHttpTest {
 
     @Test
     void trustedCorsPreflight_doesNotRequireJwt() throws Exception {
-        mockMvc.perform(options("/api/v1/auth/me")
+        mockMvc.perform(options("/api/v1/auth/guest/me")
                 .header(HttpHeaders.ORIGIN, "http://localhost:3000")
                 .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
                 .andExpect(status().isOk())
@@ -171,31 +173,31 @@ class AuthControllerHttpTest {
 
     @Test
     void refresh_invalidToken_returns401Json() throws Exception {
-        when(authService.refresh(any(HttpServletRequest.class),
-                any(HttpServletResponse.class)))
+        when(authService.refreshForPortal(any(HttpServletRequest.class),
+                any(HttpServletResponse.class), eq(vn.staynest.feature.auth.AuthPortal.GUEST)))
                 .thenThrow(new InvalidRefreshTokenException(
                         "Refresh token đã bị thu hồi"));
 
-        mockMvc.perform(post("/api/v1/auth/refresh")
-                .cookie(new Cookie("refresh_token", "old-refresh-cookie")))
+        mockMvc.perform(post("/api/v1/auth/guest/refresh").header("Origin","http://localhost:3001")
+                .cookie(new Cookie("guest_refresh_token", "old-refresh-cookie")))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.statusCode").value(401))
                 .andExpect(jsonPath("$.message")
                         .value("Refresh token đã bị thu hồi"))
                 .andExpect(jsonPath("$.data").isEmpty());
 
-        verify(authService).refresh(any(HttpServletRequest.class),
-                any(HttpServletResponse.class));
+        verify(authService).refreshForPortal(any(HttpServletRequest.class),
+                any(HttpServletResponse.class), eq(vn.staynest.feature.auth.AuthPortal.GUEST));
     }
 
     @Test
     void refresh_success_returns200AndSafeResponse() throws Exception {
-        when(authService.refresh(any(HttpServletRequest.class),
-                any(HttpServletResponse.class)))
+        when(authService.refreshForPortal(any(HttpServletRequest.class),
+                any(HttpServletResponse.class), eq(vn.staynest.feature.auth.AuthPortal.GUEST)))
                 .thenReturn(new LoginResponse("refreshed-access-token", 900L, user()));
 
-        mockMvc.perform(post("/api/v1/auth/refresh")
-                .cookie(new Cookie("refresh_token", "old-refresh-cookie")))
+        mockMvc.perform(post("/api/v1/auth/guest/refresh").header("Origin","http://localhost:3001")
+                .cookie(new Cookie("guest_refresh_token", "old-refresh-cookie")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.statusCode").value(200))
                 .andExpect(jsonPath("$.data.accessToken")
@@ -204,7 +206,7 @@ class AuthControllerHttpTest {
                 .andExpect(jsonPath("$.data.user.email").value(EMAIL))
                 .andExpect(jsonPath("$.data.refreshToken").doesNotExist());
 
-        verify(authService).refresh(any(HttpServletRequest.class),
-                any(HttpServletResponse.class));
+        verify(authService).refreshForPortal(any(HttpServletRequest.class),
+                any(HttpServletResponse.class), eq(vn.staynest.feature.auth.AuthPortal.GUEST));
     }
 }

@@ -1,3 +1,4 @@
+const { fixtureContext, fixturePage, canonicalFixturePath } = require("./support/fixture-context.cts");
 const { chromium }: typeof import("playwright") = require("playwright");
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -8,9 +9,10 @@ fs.mkdirSync(outputDir, { recursive: true });
 
 (async () => {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
-  const page = await browser.newPage({
+  const page = await fixturePage(browser, {
     viewport: { width: 1440, height: 1100 },
   });
+  await page.route("**/api/v1/auth/*/refresh", route => route.fulfill({status:401,contentType:"application/json",body:JSON.stringify({statusCode:401,data:null})}));
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   const results = [];

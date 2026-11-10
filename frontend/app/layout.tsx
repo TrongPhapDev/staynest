@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./experience.css";
-import { AuthProvider } from "../components/auth-provider";
+import "./property.css";
+import "./ui-refresh.css";
+import "./partner.css";
+
 import { Suspense } from "react";
+import { GuestSession } from "../components/shared/auth-provider";
 
 export const metadata: Metadata = {
   title: "StayNest · Tìm một nơi, mở một hành trình",
@@ -19,7 +23,7 @@ export default function RootLayout({
           Bỏ qua đến nội dung chính
         </a>
         <Suspense fallback={<p>Đang tải StayNest…</p>}>
-          <AuthProvider>{children}</AuthProvider>
+          <GuestSession>{children}</GuestSession>
         </Suspense>
       </body>
     </html>

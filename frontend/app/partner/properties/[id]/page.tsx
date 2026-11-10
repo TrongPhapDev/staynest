@@ -1,4 +1,5 @@
-import { PropertyRooms } from "../../../../components/partner-catalog";
+import { ContentEditor } from "../../../../components/partner/content-editor";
+import { PropertyRooms } from "../../../../components/shared/partner-catalog";
 import { notFound } from "next/navigation";
 export default async function PropertyManage({
   params,
@@ -7,5 +8,5 @@ export default async function PropertyManage({
 }) {
   const { id } = await params;
   if (!/^[1-9]\d*$/.test(id)) notFound();
-  return <PropertyRooms id={id} />;
+  return <><PropertyRooms id={id} /><ContentEditor propertyId={id}/></>;
 }
