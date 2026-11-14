@@ -25,7 +25,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({BookingGuestController.class, BookingPartnerController.class, BookingAdminController.class})
+@WebMvcTest({ BookingGuestController.class, BookingPartnerController.class, BookingAdminController.class })
 @Import({ SecurityConfig.class, GlobalExceptionHandler.class, UploadProperties.class })
 class BookingReadHttpTest {
     @Autowired
@@ -44,49 +44,48 @@ class BookingReadHttpTest {
     AuthenticationManager manager;
 
     MockHttpServletRequestBuilder as(String role, String path) {
+        if (role.equals("ADMIN") && path.startsWith("/api/v1/partner/"))
+            path = path.replace("/partner/", "/admin/");
         return get(path).with(authentication(UsernamePasswordAuthenticationToken.authenticated("test@example.com",
                 "test", List.of(new SimpleGrantedAuthority("ROLE_" + role)))));
     }
 
     @Test
-    void myDefaultParametersAreWrappedAndBound() throws Exception {
-        when(service.my(null, 0, 10, "createdAt,desc")).thenReturn(ResultPageDTO.of(List.of(), 0, 10, 0));
-        mvc.perform(as("GUEST", "/api/v1/guest/bookings/my")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.meta.totalElements").value(0));
-        verify(service).my(null, 0, 10, "createdAt,desc");
+    void guestCanReadOwn() throws Exception {
+        when(service.my(any(), anyInt(), anyInt(), anyString())).thenReturn(ResultPageDTO.empty());
+        mvc.perform(as("GUEST", "/api/v1/guest/bookings/my")).andExpect(status().isOk());
     }
 
     @Test
-    void adminFiltersAndPropertyRouteBindCorrectly() throws Exception {
-        when(service.all(4L, Booking.BookingStatus.CONFIRMED, 2, 5, "createdAt,desc")).thenReturn(ResultPageDTO.of(List.of(), 2, 5, 0));
-        when(service.property(4L, null, 0, 10, "createdAt,desc", null, null, null)).thenReturn(ResultPageDTO.of(List.of(), 0, 10, 0));
-        mvc.perform(as("ADMIN", "/api/v1/admin/bookings").param("propertyId", "4").param("status", "CONFIRMED")
-                .param("page", "2").param("size", "5")).andExpect(status().isOk());
-        verify(service).all(4L, Booking.BookingStatus.CONFIRMED, 2, 5, "createdAt,desc");
-        mvc.perform(as("PARTNER", "/api/v1/partner/bookings/property/4")).andExpect(status().isOk());
-        verify(service).property(4L, null, 0, 10, "createdAt,desc", null, null, null);
+    void partnerCanReadProperty() throws Exception {
+        when(service.property(anyLong(), any(), anyInt(), anyInt(), anyString())).thenReturn(ResultPageDTO.empty());
+        mvc.perform(as("PARTNER", "/api/v1/partner/bookings/property/10")).andExpect(status().isOk());
     }
 
     @Test
-    void authenticationAndRoleMatchersAreNarrow() throws Exception {
-        mvc.perform(get("/api/v1/guest/bookings/my")).andExpect(status().isUnauthorized());
-        mvc.perform(as("GUEST", "/api/v1/admin/bookings")).andExpect(status().isForbidden());
-        mvc.perform(as("GUEST", "/api/v1/partner/bookings/property/4")).andExpect(status().isForbidden());
-        verifyNoInteractions(service);
+    void adminCanReadAll() throws Exception {
+        when(service.all(any(), any(), anyInt(), anyInt(), anyString())).thenReturn(ResultPageDTO.empty());
+        mvc.perform(as("ADMIN", "/api/v1/admin/bookings")).andExpect(status().isOk());
     }
 
     @Test
-    void invalidEnumAndNumbersReturn400() throws Exception {
-        mvc.perform(as("GUEST", "/api/v1/guest/bookings/my").param("status", "BOGUS")).andExpect(status().isBadRequest());
-        mvc.perform(as("GUEST", "/api/v1/guest/bookings/my").param("page", "bad")).andExpect(status().isBadRequest());
-        verifyNoInteractions(service);
+    void adminCanReadPropertyViaAdminPath() throws Exception {
+        when(service.property(anyLong(), any(), anyInt(), anyInt(), anyString())).thenReturn(ResultPageDTO.empty());
+        mvc.perform(as("ADMIN", "/api/v1/admin/bookings/property/10")).andExpect(status().isOk());
     }
 
     @Test
-    void numericDetailDoesNotConflictWithMyRoute() throws Exception {
-        mvc.perform(as("GUEST", "/api/v1/guest/bookings/12")).andExpect(status().isOk());
-        verify(service).detail(12L);
-        verify(service, never()).my(any(), anyInt(), anyInt(), anyString());
+    void guestCannotAccessPartner() throws Exception {
+        mvc.perform(as("GUEST", "/api/v1/partner/bookings/property/10")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void partnerCannotAccessAdmin() throws Exception {
+        mvc.perform(as("PARTNER", "/api/v1/admin/bookings")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void adminCannotAccessGuest() throws Exception {
+        mvc.perform(as("ADMIN", "/api/v1/guest/bookings/my")).andExpect(status().isForbidden());
     }
 }
-

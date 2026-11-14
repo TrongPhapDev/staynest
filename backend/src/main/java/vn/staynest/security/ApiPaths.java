@@ -21,7 +21,7 @@ public final class ApiPaths {
     public static final String MEDIA_BINARY = API + "/media/{id:[0-9]+}";
     public static final String VNPAY_IPN = API + "/payments/callback/vnpay";
     static final String[] PUBLIC_READ = {
-        PUBLIC + "/properties", PUBLIC + "/properties/search", PUBLIC + "/properties/{id:[0-9]+}",
+        PUBLIC + "/properties", PUBLIC + "/properties/top", PUBLIC + "/properties/search", PUBLIC + "/properties/{id:[0-9]+}",
         PUBLIC + "/properties/{id:[0-9]+}/experience",
         PUBLIC + "/room-types", PUBLIC + "/room-types/{id:[0-9]+}",
         PUBLIC + "/rate-plans", PUBLIC + "/rate-plans/{id:[0-9]+}", PUBLIC + "/availability",

@@ -12,6 +12,9 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.staynest.dto.ApiResponse;
 import vn.staynest.dto.ResultPageDTO;
 import vn.staynest.feature.property.dto.PropertyPublicResponse;
+import vn.staynest.feature.property.dto.PropertyTopResponse;
+
+import java.util.List;
 
 @RestController
 @RequestMapping(ApiPaths.PUBLIC + "/properties")
@@ -20,6 +23,14 @@ public class PropertyPublicController {
 
     public PropertyPublicController(PropertyCatalogService propertyCatalogService) {
         this.propertyCatalogService = propertyCatalogService;
+    }
+
+    @GetMapping("/top")
+    public ResponseEntity<ApiResponse<List<PropertyTopResponse>>> getTop(
+            @RequestParam(name = "city", required = false) String city,
+            @RequestParam(name = "limit", defaultValue = "10") int limit) {
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách chỗ nghỉ hàng đầu thành công",
+                propertyCatalogService.getTopProperties(city, limit)));
     }
 
     @GetMapping

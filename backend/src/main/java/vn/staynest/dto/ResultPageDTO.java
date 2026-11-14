@@ -25,6 +25,13 @@ public record ResultPageDTO<T>(
         int totalPages = Math.toIntExact(totalElements/pageSize+(totalElements%pageSize==0?0:1));
         Meta meta = new Meta(page, pageSize, totalElements, totalPages);
         return new ResultPageDTO<>(meta, content);
+    }
 
+    public static <T> ResultPageDTO<T> empty() {
+        return new ResultPageDTO<>(new Meta(0, 10, 0, 0), List.of());
+    }
+
+    public static <T> ResultPageDTO<T> empty(int page, int pageSize) {
+        return new ResultPageDTO<>(new Meta(page, Math.max(pageSize, 1), 0, 0), List.of());
     }
 }

@@ -130,7 +130,9 @@ public class CriteriaPropertySearchRepository {
         predicates.add(cb.equal(s.property().get("status"), Property.PropertyStatus.ACTIVE));
         predicates.add(cb.equal(s.partner().get("status"), Partner.PartnerStatus.ACTIVE));
         predicates.add(cb.equal(s.policy().get("status"), CancellationPolicy.PolicyStatus.ACTIVE));
-        predicates.add(cb.equal(s.property().get("city"), c.city()));
+        predicates.add(cb.or(
+                cb.equal(s.property().get("city"), c.city()),
+                cb.like(cb.lower(s.property().get("name")), "%" + c.city().toLowerCase() + "%")));
         predicates.add(
                 cb.ge(
                         cb.prod(

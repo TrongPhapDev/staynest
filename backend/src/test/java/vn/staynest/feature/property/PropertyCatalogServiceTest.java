@@ -24,9 +24,10 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class PropertyCatalogServiceTest {
     @Mock PropertyRepository properties;
+    @Mock jakarta.persistence.EntityManager em;
     PropertyCatalogService service;
 
-    @BeforeEach void setup() { service = new PropertyCatalogService(properties); }
+    @BeforeEach void setup() { service = new PropertyCatalogService(properties, em); }
     @AfterEach void publicReadsNeverWriteOrLock() {
         verify(properties, never()).save(any());
         verify(properties, never()).saveAndFlush(any());
