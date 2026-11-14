@@ -41,7 +41,16 @@ export function Header() {
             .forEach((node) => node.removeAttribute("open"));
       }}
     >
-      <Link className="brand" href="/" aria-label="StayNest - Trang chủ">
+      <Link
+        className="brand"
+        href="/"
+        aria-label="StayNest - Trang chủ"
+        onClick={() => {
+          if (pathname === "/") {
+            window.scrollTo(0, 0);
+          }
+        }}
+      >
         <span>
           stay<span className="brand-accent">nest</span>
         </span>

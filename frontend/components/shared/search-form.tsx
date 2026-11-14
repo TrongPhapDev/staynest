@@ -63,10 +63,18 @@ export function SearchForm({
   compact = false,
   defaults = {},
   propertyDestination,
+  autoOpenDates = false,
+  calendarTriggerKey,
+  calendarTitle,
+  onSearchSubmit,
 }: {
   compact?: boolean;
   defaults?: Defaults;
   propertyDestination?: { id: string; city: string };
+  autoOpenDates?: boolean;
+  calendarTriggerKey?: number;
+  calendarTitle?: string;
+  onSearchSubmit?: (params: URLSearchParams) => void;
 }) {
   const router = useRouter();
   const [city, setCity] = useState(defaults.city ?? "");
@@ -82,9 +90,14 @@ export function SearchForm({
   const [error, setError] = useState("");
   const [destinationOpen, setDestinationOpen] = useState(false);
   const [activeCity, setActiveCity] = useState(-1);
+  const [internalCalendarTrigger, setInternalCalendarTrigger] = useState(0);
   const listId = useId();
   const destinationPanel = useRef<HTMLDivElement>(null);
   const destinationInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (defaults.city !== undefined) setCity(defaults.city);
+  }, [defaults.city]);
   const normalize = (value: string) =>
     value
       .normalize("NFD")
@@ -136,14 +149,25 @@ export function SearchForm({
     if (nights > 30) return setError("Mỗi chuyến đi tối đa 30 đêm.");
     setError("");
     setGuestOpen(false);
+    const params = new URLSearchParams({
+      city: city.trim(),
+      checkIn,
+      checkOut,
+      adults: String(adults),
+      children: String(children),
+      rooms: String(rooms),
+      ...(propertyType ? { propertyType } : {}),
+    });
+    if (onSearchSubmit) {
+      onSearchSubmit(params);
+      return;
+    }
     const destination =
       propertyDestination &&
-      normalize(city.trim()) === normalize(propertyDestination.city)
+        normalize(city.trim()) === normalize(propertyDestination.city)
         ? `/properties/${propertyDestination.id}`
         : "/search";
-    router.push(
-      `${destination}?${new URLSearchParams({ city: city.trim(), checkIn, checkOut, adults: String(adults), children: String(children), rooms: String(rooms), ...(propertyType ? { propertyType } : {}) })}`,
-    );
+    router.push(`${destination}?${params}`);
   }
   return (
     <form
@@ -237,9 +261,9 @@ export function SearchForm({
                     setActiveCity((value) =>
                       matches.length
                         ? (value +
-                            (event.key === "ArrowDown" ? 1 : -1) +
-                            matches.length) %
-                          matches.length
+                          (event.key === "ArrowDown" ? 1 : -1) +
+                          matches.length) %
+                        matches.length
                         : -1,
                     );
                   } else if (
@@ -297,7 +321,10 @@ export function SearchForm({
             </div>
           )}
         </div>
-        <div className="date-fields">
+        <div
+          className="date-fields"
+          onClick={() => setInternalCalendarTrigger(Date.now())}
+        >
           <label className="field">
             <Icon name="calendar" />
             <span>
@@ -418,20 +445,14 @@ export function SearchForm({
         today={dateInVietnam()}
         checkIn={checkIn}
         checkOut={checkOut}
+        autoOpen={autoOpenDates}
+        calendarTriggerKey={calendarTriggerKey || internalCalendarTrigger}
+        calendarTitle={calendarTitle}
         onChange={(start, end) => {
           setCheckIn(start);
           setCheckOut(end);
         }}
       />
-      {!compact && (
-        <div className="search-assurance">
-          <span>
-            <Icon name="check" size={16} /> Giá và phòng được kiểm tra theo ngày
-            bạn chọn
-          </span>
-          <span>Đi đâu cũng có một chỗ nghỉ dành cho bạn</span>
-        </div>
-      )}
       {error && (
         <p role="alert" className="form-error">
           {error}

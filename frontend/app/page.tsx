@@ -4,6 +4,7 @@ import { SearchForm } from "../components/shared/search-form";
 import { Icon } from "../components/shared/icon";
 import { SiteFooter } from "../components/shared/trip-ui";
 import { HomeStays } from "../components/guest/home-stays";
+import { DestinationCarousel } from "../components/guest/destination-carousel";
 import { destinations } from "../lib/shared/destinations";
 
 export default async function Home({
@@ -21,14 +22,10 @@ export default async function Home({
         <section className="hero">
           <div className="hero-shade" />
           <div className="hero-copy">
-            <p>KHÁM PHÁ VIỆT NAM CÙNG STAYNEST</p>
             <h1>
               Tìm chỗ nghỉ cho
               <br className="mobile-break" /> chuyến đi của bạn.
             </h1>
-            <p className="hero-subtitle">
-              Khách sạn, homestay và biệt thự. Chọn nơi ở phù hợp, xem rõ giá cho cả chuyến đi.
-            </p>
           </div>
         </section>
         <div className="search-wrap container">
@@ -45,25 +42,7 @@ export default async function Home({
             </div>
 
           </div>
-          <div className="destination-grid">
-            {destinations.map((d) => (
-              <Link
-                href={`/destinations/${d.slug}`}
-                className="destination-card"
-                key={d.name}
-              >
-                <div
-                  className={`destination-photo photo-${d.image}`}
-                  role="img"
-                  aria-label={`Không gian du lịch minh họa cho ${d.name}`}
-                >
-
-                </div>
-                <h3>{d.name}</h3>
-                <p>{d.text}</p>
-              </Link>
-            ))}
-          </div>
+          <DestinationCarousel items={destinations} />
           <p className="photo-note">
             Ảnh điểm đến mang tính minh họa.{" "}
             <Link href="/image-credits">Nguồn ảnh &amp; giấy phép</Link>

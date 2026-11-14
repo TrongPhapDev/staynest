@@ -16,6 +16,7 @@ import {
 import { useApiData, ErrorBox, Pager, Status, Empty } from "./app-ui";
 import { displayDate } from "./trip-ui";
 import { PropertySelect } from "./partner-selection";
+import { useSearchParams } from "next/navigation";
 
 const statuses = [
   "PENDING",
@@ -36,8 +37,13 @@ export function BookingList({
 }) {
   const { api } = useApiClient();
   const { portal } = useAuth();
+  const searchParams = useSearchParams();
   const [page, setPage] = useState(0),
     [status, setStatus] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const [arrival, setArrival] = useState(searchParams.get("arrival") || "");
+  const [departure, setDeparture] = useState(searchParams.get("departure") || "");
+  const [filters, setFilters] = useState({ keyword: "", arrival: searchParams.get("arrival") || "", departure: searchParams.get("departure") || "" });
   const [selectedProperty, setSelectedProperty] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState("");
@@ -49,6 +55,11 @@ export function BookingList({
     sort: "createdAt,desc",
   });
   if (status) params.set("status", status);
+  if (mode === "property") {
+    if (filters.keyword) params.set("keyword", filters.keyword);
+    if (filters.arrival) params.set("arrival", filters.arrival);
+    if (filters.departure) params.set("departure", filters.departure);
+  }
   if (mode === "all" && selectedProperty)
     params.set("propertyId", selectedProperty);
   const path =
@@ -158,7 +169,22 @@ export function BookingList({
         </nav>
       )}
 
-      <div className="table-toolbar">
+      <div className={`table-toolbar ${mode === "property" ? "partner-booking-filters" : ""}`}>
+        {mode === "property" && <>
+          <label className="partner-booking-keyword">
+            Mã đơn hoặc tên khách
+            <input aria-label="Mã đơn hoặc tên khách" placeholder="Nhập mã đơn, tên liên hệ" value={keyword} onChange={(event) => setKeyword(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); setFilters({ keyword: keyword.trim(), arrival, departure }); setPage(0); } }} />
+          </label>
+          <label>
+            Ngày nhận phòng
+            <input aria-label="Ngày nhận phòng" type="date" value={arrival} onChange={(event) => setArrival(event.target.value)} />
+          </label>
+          <label>
+            Ngày trả phòng
+            <input aria-label="Ngày trả phòng" type="date" value={departure} onChange={(event) => setDeparture(event.target.value)} />
+          </label>
+          <button className="blue-button" type="button" onClick={() => { setFilters({ keyword: keyword.trim(), arrival, departure }); setPage(0); }}>Tìm đơn</button>
+        </>}
         {mode === "all" && (
           <PropertySelect
             allowAll
@@ -186,7 +212,7 @@ export function BookingList({
             ))}
           </select>
         </label>
-        <button className="outline-button" onClick={reload}>
+        <button className="outline-button" type="button" onClick={reload}>
           Làm mới
         </button>
       </div>

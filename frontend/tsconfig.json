@@ -29,7 +29,9 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next-partner-dev/types/**/*.ts",
+    ".next-partner-dev/dev/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

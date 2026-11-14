@@ -12,13 +12,24 @@ export function StayCalendar({
   checkIn,
   checkOut,
   onChange,
+  autoOpen = false,
+  calendarTriggerKey,
+  calendarTitle,
 }: {
   today: string;
   checkIn: string;
   checkOut: string;
   onChange: (start: string, end: string) => void;
+  autoOpen?: boolean;
+  calendarTriggerKey?: number;
+  calendarTitle?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
+  useEffect(() => {
+    if (autoOpen || (calendarTriggerKey !== undefined && calendarTriggerKey > 0)) {
+      setOpen(true);
+    }
+  }, [autoOpen, calendarTriggerKey]);
   const [month, setMonth] = useState(() =>
     iso(
       new Date(
@@ -104,7 +115,7 @@ export function StayCalendar({
         >
           <div className="calendar-heading">
             <div>
-              <strong>Chọn ngày cho chuyến đi</strong>
+              <strong>{calendarTitle || "Chọn ngày cho chuyến đi"}</strong>
               <p role="status">
                 {choosingEnd
                   ? "Tiếp theo: chọn ngày trả phòng (tối đa 30 đêm)"
