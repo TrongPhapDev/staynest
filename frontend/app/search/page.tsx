@@ -1,5 +1,5 @@
 import { Header } from "../../components/shared/header";
-import { SearchForm } from "../../components/shared/search-form";
+import { StaySearchBar } from "../../components/shared/stay-search-bar";
 import { SearchResults } from "../../components/guest/search-results";
 import { SiteFooter } from "../../components/shared/trip-ui";
 
@@ -15,15 +15,17 @@ export default async function SearchPage({
   return (
     <>
       <Header />
+      <div className="agoda-sticky-header">
+        <div className="agoda-sticky-inner">
+          <StaySearchBar
+            key={JSON.stringify(params)}
+            defaults={params}
+            isSticky={true}
+          />
+        </div>
+      </div>
       <main className="results-main" id="noi-dung-chinh">
         <div className="container">
-          <div className="results-search">
-            <SearchForm
-              key={JSON.stringify(params)}
-              compact
-              defaults={params}
-            />
-          </div>
           <SearchResults params={params} />
         </div>
       </main>

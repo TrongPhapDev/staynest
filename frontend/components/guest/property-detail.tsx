@@ -14,7 +14,8 @@ import type {
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Icon } from "../shared/icon";
-import { dateInVietnam, SearchForm } from "../shared/search-form";
+import { dateInVietnam } from "../shared/search-form";
+import { StaySearchBar } from "../shared/stay-search-bar";
 import { LoadingCards } from "./loading-cards";
 import { DetailDialog } from "./detail-dialog";
 
@@ -167,18 +168,21 @@ export function PropertyDetail({
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.latitude},${p.longitude}`)}`
       : null;
   return (
-    <main id="noi-dung-chinh" tabIndex={-1} className="container detail-main">
-      <div className="detail-search-bar detail-trip-bar">
-        <SearchForm
-          key={JSON.stringify(params)}
-          compact
-          defaults={{ ...params, city: p.city }}
-          propertyDestination={{ id, city: p.city }}
-        />
+    <>
+      <div className="agoda-sticky-header">
+        <div className="agoda-sticky-inner">
+          <StaySearchBar
+            key={JSON.stringify(params)}
+            defaults={{ ...params, city: p.city }}
+            propertyDestination={{ id, city: p.city, name: p.name }}
+            isSticky={true}
+          />
+        </div>
       </div>
-      <Link href={back} className="back-link">
-        Quay lại kết quả tìm kiếm
-      </Link>
+      <main id="noi-dung-chinh" tabIndex={-1} className="container detail-main">
+        <Link href={back} className="back-link">
+          Quay lại kết quả tìm kiếm
+        </Link>
       {data.experienceUnavailable && (
         <div className="result-notice" role="alert">
           <p>Chưa tải được ảnh và tiện nghi của chỗ nghỉ.</p>
@@ -485,6 +489,7 @@ export function PropertyDetail({
         </section>
       )}
     </main>
+    </>
   );
 }
 
