@@ -1,7 +1,7 @@
 "use client";
 
-import { PartnerInventoryCalendar } from "../../../components/partner/partner-inventory-calendar";
+import { Inventory } from "../../../components/shared/inventory";
 
 export default function InventoryPage() {
-  return <PartnerInventoryCalendar />;
+  return <div className="partner-page"><Inventory /></div>;
 }

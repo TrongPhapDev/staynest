@@ -8,5 +8,5 @@ export default async function PropertyManage({
 }) {
   const { id } = await params;
   if (!/^[1-9]\d*$/.test(id)) notFound();
-  return <><PropertyRooms id={id} /><ContentEditor propertyId={id}/></>;
+  return <div className="partner-page"><PropertyRooms id={id} /><ContentEditor propertyId={id}/></div>;
 }

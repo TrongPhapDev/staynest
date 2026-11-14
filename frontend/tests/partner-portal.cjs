@@ -23,13 +23,9 @@ async function fixture(browser, role) {
     calls.push({ url, method: request.method(), body: request.postData() });
     let data = pageOf([]);
     let status = 200;
-    if (path.endsWith("/auth/login")) {
-      signed = true;
-      data = { accessToken: "fixture", user };
-    } else if (path.endsWith("/auth/logout")) {
-      signed = false;
-      data = null;
-    } else if (/\/auth\/(refresh|session|me)$/.test(path)) {
+    if (path.endsWith("/auth/login")) { signed = true; data = { accessToken: "fixture", user }; }
+    else if (path.endsWith("/auth/logout")) { signed = false; data = null; }
+    else if (/\/auth\/(refresh|session|me)$/.test(path)) {
       status = signed ? 200 : 401;
       data = signed ? (path.endsWith("/me") ? user : { accessToken: "fixture", user }) : null;
     } else if (path.endsWith("/properties/mine")) data = pageOf([property]);
@@ -38,19 +34,18 @@ async function fixture(browser, role) {
       data = {
         propertyName: property.name, today: day, roomTypes: 1, capacityToday: 5,
         arrivalsToday: 1, departuresToday: 2, roomNights: 6, sales: 600000,
-        received: 600000, averageNight: 100000, statuses: { CONFIRMED: 2, CANCELLED: 1 },
+        received: 540000, averageNight: 100000, statuses: { CONFIRMED: 2, CANCELLED: 1 },
         days: [{ date: day, bookings: 3, sales: 600000, capacity: 5, held: 2 }],
       };
     } else if (path.endsWith("/bookings/property/7")) {
-      data = pageOf([{ id: 11, propertyId: 7, status: "CONFIRMED", checkInDate: day, checkOutDate: day,
+      data = pageOf([{ id: 11, propertyId: 7, status: "CONFIRMED", checkInDate: day,
+        checkOutDate: new Date(Date.parse(`${day}T00:00:00Z`) + 86400000).toISOString().slice(0, 10),
         adults: 2, children: 0, totalPrice: 600000 }]);
     } else if (path.endsWith("/room-types/mine")) data = pageOf([{ id: 4, propertyId: 7, name: "Phòng đôi", basePrice: 100000 }]);
     else if (path.endsWith("/availability/mine")) data = [{ stayDate: day, totalRooms: 5, roomsAvailable: 3, reservedRooms: 2, priceOverride: 100000, version: 3 }];
     else if (path.endsWith("/availability/bulk")) data = [];
-    else if (path.endsWith("/reviews/19/response")) {
-      response = request.postDataJSON().response;
-      data = null;
-    } else if (path.includes("/reviews/property/7")) data = {
+    else if (path.endsWith("/reviews/19/response")) { response = request.postDataJSON().response; data = null; }
+    else if (path.includes("/reviews/property/7")) data = {
       average: 5, count: 1, distribution: { 5: 1 }, reviews: pageOf([
         { id: 19, bookingId: 11, author: "Khách đã lưu trú", rating: 5, comment: "Phòng sạch.",
           createdAt: day, checkIn: day, checkOut: day, ownerResponse: response, version: response ? 2 : 1 },
@@ -75,52 +70,53 @@ async function login(page, role) {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
   try {
     const { page, calls } = await fixture(browser, "PARTNER");
-    await page.goto(base + "/partner/overview");
-    await page.waitForURL("**/partner/login?next=*");
+    await page.goto(base + "/partner");
     await login(page, "PARTNER");
     await page.waitForURL("**/partner/overview");
     await page.getByRole("heading", { name: property.name }).waitFor();
     await page.getByRole("navigation", { name: "Thanh điều hướng đối tác" }).waitFor();
-    assert.equal(await page.locator(".performance-donut strong").textContent(), "3");
-    await page.getByLabel("Kỳ báo cáo").selectOption("7");
-    await page.getByRole("button", { name: "Tồn phòng", exact: true }).click();
-    await page.getByText("Xem số liệu từng ngày").click();
-    await page.getByRole("cell", { name: "40%" }).waitFor();
+    assert.equal(await page.locator(".partner-summary-card").count(), 2);
+    await page.getByLabel("Khoảng thời gian báo cáo").selectOption("7");
+    await page.getByRole("link", { name: /Giá & phòng trống/ }).first().waitFor();
     assert.ok(calls.some(({ url }) => url.pathname.endsWith("/performance") && (Date.parse(url.searchParams.get("to")) - Date.parse(url.searchParams.get("from"))) / 86400000 === 6));
-    assert.equal(await page.locator(".partner-kpi-strip .performance-metric").count(), 4);
-    assert.ok(await page.locator(".partner-today").evaluate(element =>
-      element.getBoundingClientRect().top < document.querySelector(".partner-kpi-strip").getBoundingClientRect().top));
+    await page.getByRole("img", { name: "Biểu đồ tỷ lệ phòng đã được giữ theo ngày" }).waitFor();
+    assert.equal(await page.locator(".partner-occupancy-chart").count(), 1);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.screenshot({ path: output + "/overview-desktop.png", fullPage: true });
-    await page.getByRole("link", { name: /Chờ nhận phòng/ }).click();
-    await page.waitForURL("**/partner/bookings?**");
-    assert.equal(await page.getByLabel("Ngày nhận phòng").inputValue(), day);
-    await page.getByLabel("Mã đơn hoặc tên khách").fill("#11");
-    await Promise.all([
-      page.waitForRequest(request => new URL(request.url()).searchParams.get("keyword") === "11"),
-      page.getByRole("button", { name: "Tìm đơn" }).click(),
-    ]);
-    assert.ok(calls.some(({ url }) => url.searchParams.get("status") === "CONFIRMED" && url.searchParams.get("arrival") === day));
+
+    await page.getByRole("link", { name: "Đặt phòng", exact: true }).click();
+    await page.waitForURL("**/partner/bookings?propertyId=7");
+    await page.getByRole("heading", { name: "Đơn đặt phòng" }).waitFor();
+    await page.getByRole("button", { name: "Chờ nhận phòng", exact: true }).click();
+    await page.getByRole("cell", { name: "#11" }).waitFor();
+    assert.ok(calls.some(({ url }) => url.pathname.endsWith("/bookings/property/7") && url.searchParams.get("status") === "CONFIRMED"));
+    await page.getByLabel("Mã đơn hoặc tên khách").fill("Khách Demo");
+    await page.getByLabel("Ngày nhận phòng").fill(day);
+    await page.getByLabel("Ngày trả phòng").fill(day);
+    await page.getByRole("button", { name: "Tìm đơn", exact: true }).click();
+    await page.getByRole("cell", { name: "#11" }).waitFor();
+    assert.ok(calls.some(({ url }) => url.pathname.endsWith("/bookings/property/7") && url.searchParams.get("keyword") === "Khách Demo" && url.searchParams.get("arrival") === day && url.searchParams.get("departure") === day));
+    await page.screenshot({ path: output + "/bookings-desktop.png", fullPage: true });
+
+    await page.goto(base + "/partner/properties?propertyId=7");
+    await page.getByRole("heading", { name: "Chỗ nghỉ của bạn" }).waitFor();
+    await page.getByRole("link", { name: "Quản lý chỗ nghỉ" }).first().waitFor();
+
     await page.goto(base + "/partner/inventory?propertyId=7&roomTypeId=4");
-    await page.getByText("3/5 còn").waitFor();
-    await page.getByRole("button", { name: "Bảng theo ngày" }).click();
-    await page.locator(".cal-matrix-table").getByRole("rowheader", { name: "Sức chứa" }).waitFor();
-    await page.getByRole("button", { name: "Danh sách", exact: true }).click();
-    await page.getByRole("row").filter({ has: page.getByRole("cell", { name: "100.000 ₫", exact: true }) }).getByRole("checkbox").check();
-    await page.getByRole("button", { name: "Lịch tháng", exact: true }).click();
-    await page.getByText("3/5 còn").waitFor();
-    await page.getByLabel("Sức chứa mỗi ngày").fill("6");
-    await page.getByRole("button", { name: "Lưu thay đổi" }).click();
-    await page.getByText("Đã lưu 1 ngày.").waitFor();
+    await page.getByRole("heading", { name: "Lịch giá và phòng trống" }).waitFor();
+    await page.getByLabel(`Tổng phòng ${day}`).fill("6");
+    await page.getByRole("button", { name: "Lưu 1 ngày đã chỉnh" }).click();
+    await page.getByText("Đã lưu 1 ngày. Đang tải lại lịch.").waitFor();
     const save = calls.find(({ url, method }) => url.pathname.endsWith("/availability/bulk") && method === "PUT");
     assert.deepEqual(JSON.parse(save.body).items, [{ stayDate: day, totalRooms: 6, priceOverride: 100000, expectedVersion: 3 }]);
+
     await page.goto(base + "/partner/overview");
     await page.setViewportSize({ width: 360, height: 820 });
     await page.getByRole("heading", { name: property.name }).waitFor();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     await page.screenshot({ path: output + "/overview-mobile.png", fullPage: true });
     await page.getByRole("button", { name: "Mở menu quản lý" }).click();
-    await page.getByRole("dialog").getByRole("link", { name: /Đánh giá khách/ }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Đánh giá", exact: true }).click();
     await page.getByRole("heading", { name: "Đánh giá từ khách lưu trú" }).waitFor();
     await page.getByRole("button", { name: "Lọc đánh giá 5 sao" }).click();
     await page.getByRole("button", { name: "Phản hồi khách" }).click();
@@ -130,18 +126,20 @@ async function login(page, role) {
     const reply = calls.find(({ url, method }) => url.pathname.endsWith("/reviews/19/response") && method === "PATCH");
     assert.equal(JSON.parse(reply.body).version, 1);
     await page.getByRole("button", { name: "Mở menu quản lý" }).click();
-    await page.getByRole("dialog").getByRole("link", { name: /Tài khoản/ }).click();
+    await page.getByRole("dialog").getByRole("link", { name: "Tài khoản", exact: true }).click();
     await page.getByRole("heading", { name: "Tài khoản StayNest" }).waitFor();
     await page.goto(base + "/partner/properties/7");
     await page.getByRole("link", { name: "Ảnh và tiện nghi" }).click();
     await page.getByRole("heading", { name: "Ảnh, tiện nghi & thông tin phòng" }).waitFor();
     assert.equal(new URL(page.url()).hash, "#noi-dung-co-so");
+
     const admin = await fixture(browser, "ADMIN");
     await admin.page.goto(base + "/admin/login");
     await login(admin.page, "ADMIN");
     await admin.page.locator(".workspace-admin .portal-nav").first().waitFor();
     assert.equal(await page.locator(".workspace-partner").count(), 1);
-    console.log("PASS Partner dashboard, date filters, booking drill-down, inventory bulk, mobile and Admin shell");
+    console.log("PASS Partner portal shell, real report fixture, reservation filters, inventory save, mobile, reviews, property content and Admin shell");
+    await admin.context.close();
   } finally {
     await browser.close();
   }

@@ -1,4 +1,5 @@
-import { PartnerCatalog } from "../../components/shared/partner-catalog";
-export default function Partner() {
-  return <PartnerCatalog />;
+import { redirect } from "next/navigation";
+
+export default function PartnerHome() {
+  redirect("/partner/overview");
 }

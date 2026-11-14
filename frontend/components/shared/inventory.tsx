@@ -8,19 +8,10 @@ import { dateInVietnam } from "./search-form";
 import { useApiClient } from "./auth-provider";
 import { PortalApiError as ApiError } from "../../lib/shared/session-client";
 import { Icon } from "./icon";
-import { displayDate } from "./trip-ui";
 
 type Draft = { totalRooms: string; priceOverride: string };
 
-const weekdayNames = [
-  "Chủ Nhật",
-  "Thứ Hai",
-  "Thứ Ba",
-  "Thứ Tư",
-  "Thứ Năm",
-  "Thứ Sáu",
-  "Thứ Bảy",
-];
+const weekdayNames = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 
 export function Inventory() {
   const query = useSearchParams();
@@ -29,12 +20,13 @@ export function Inventory() {
 
   return (
     <>
-      <div className="page-heading">
-        <span className="eyebrow">QUẢN LÝ CÔNG SUẤT VÀ GIÁ (ARI)</span>
-        <h1>Lịch tồn kho</h1>
+      <div className="page-heading partner-page-heading">
+        <div><span className="eyebrow partner-eyebrow">GIÁ & TỒN PHÒNG</span>
+        <h1>Lịch giá và phòng trống</h1>
         <p>
           Cập nhật tổng số phòng và mức giá theo từng đêm lưu trú. Tự động bảo vệ các đêm đang giữ phòng.
         </p>
+        </div>
       </div>
 
       <div className="surface-card selector-grid" style={{ marginBottom: 20 }}>
@@ -99,6 +91,7 @@ function InventoryGrid({ room }: { room: string }) {
   const dates = Array.from({ length: days }, (_, i) =>
     new Date(Date.parse(from) + i * 86400000).toISOString().slice(0, 10),
   );
+  const calendarOffset = new Date(`${dates[0]}T00:00:00Z`).getUTCDay();
 
   function initial(day: string): Draft {
     const row = rows.get(day);
@@ -222,9 +215,8 @@ function InventoryGrid({ room }: { room: string }) {
         </button>
       </div>
 
-      {/* Quick Fill Tool Bar */}
       <div className="ari-quick-fill">
-        <span>⚡ Áp dụng nhanh cho {days} ngày:</span>
+        <span>Áp dụng nhanh · {days} ngày</span>
         <input
           type="number"
           min="0"
@@ -259,20 +251,13 @@ function InventoryGrid({ room }: { room: string }) {
 
       {data && !loading && (
         <form onSubmit={save}>
-          <div className="table-scroll inventory-table">
-            <table className="partner-table">
-              <thead>
-                <tr>
-                  <th>Ngày lưu trú</th>
-                  <th>Tổng phòng bán</th>
-                  <th>Phòng đang giữ</th>
-                  <th>Trạng thái tồn</th>
-                  <th>Giá thay thế (VND)</th>
-                  <th>Thao tác</th>
-                </tr>
-              </thead>
-              <tbody>
-                {dates.map((day) => {
+          <div className="partner-calendar" aria-label="Lịch giá và phòng trống">
+            <div className="partner-calendar-weekdays" aria-hidden="true">
+              {["CN", "T2", "T3", "T4", "T5", "T6", "T7"].map((name) => <span key={name}>{name}</span>)}
+            </div>
+            <div className="partner-calendar-grid">
+              {Array.from({ length: calendarOffset }, (_, index) => <div key={`spacer-${index}`} className="partner-calendar-spacer" aria-hidden="true" />)}
+              {dates.map((day) => {
                   const stock = rows.get(day);
                   const draft = drafts[day] || initial(day);
                   const dObj = new Date(day);
@@ -280,20 +265,14 @@ function InventoryGrid({ room }: { room: string }) {
                   const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
 
                   return (
-                    <tr
-                      key={day}
-                      className={`${drafts[day] ? "edited-row" : ""} ${isWeekend ? "weekend-row" : ""}`}
-                      style={isWeekend ? { backgroundColor: "#fefcf9" } : {}}
-                    >
-                      <td>
-                        <strong>{displayDate(day)}</strong>
-                        <small style={{ display: "block", color: isWeekend ? "#d97706" : "#64748b" }}>
-                          {weekdayNames[dayOfWeek]}
-                          {isWeekend && " · Cuối tuần"}
-                          {!stock && " · Chưa có lịch"}
-                        </small>
-                      </td>
-                      <td>
+                    <article key={day} className={`partner-calendar-day ${drafts[day] ? "is-edited" : ""} ${isWeekend ? "is-weekend" : ""}`}>
+                      <header><strong>{Number(day.slice(-2))}</strong><span>{weekdayNames[dayOfWeek]}</span>{drafts[day] && <i>Đã sửa</i>}</header>
+                      <div className={`partner-calendar-availability ${stock && stock.roomsAvailable > 0 ? "is-open" : stock && stock.roomsAvailable === 0 ? "is-full" : "is-closed"}`}>
+                        {stock && stock.roomsAvailable > 0 ? `${stock.roomsAvailable} phòng trống` : stock && stock.roomsAvailable === 0 ? "Hết phòng" : "Chưa mở bán"}
+                      </div>
+                      <div className="partner-calendar-reserved">Đang giữ <strong>{stock?.reservedRooms ?? 0}</strong> phòng</div>
+                      <label>
+                        Tổng phòng
                         <input
                           aria-label={`Tổng phòng ${day}`}
                           type="number"
@@ -303,38 +282,22 @@ function InventoryGrid({ room }: { room: string }) {
                           value={draft.totalRooms}
                           onChange={(e) => change(day, "totalRooms", e.target.value)}
                           disabled={busy}
-                          style={{ width: 85 }}
                         />
-                      </td>
-                      <td>
-                        <span style={{ fontWeight: 600 }}>{stock?.reservedRooms ?? 0}</span>
-                      </td>
-                      <td>
-                        {stock && stock.roomsAvailable > 0 ? (
-                          <span className="status-pill status-active">
-                            Còn {stock.roomsAvailable} phòng
-                          </span>
-                        ) : stock && stock.roomsAvailable === 0 ? (
-                          <span className="status-pill status-cancelled">Hết phòng</span>
-                        ) : (
-                          <span className="status-pill status-completed">Chưa mở bán</span>
-                        )}
-                      </td>
-                      <td>
+                      </label>
+                      <label>
+                        Giá riêng / đêm
                         <input
                           aria-label={`Giá thay thế ${day}`}
                           type="number"
                           min="0"
                           step="1"
-                          placeholder="Dùng giá cơ bản"
                           value={draft.priceOverride}
                           onChange={(e) => change(day, "priceOverride", e.target.value)}
                           disabled={busy}
-                          style={{ width: 140 }}
+                          placeholder="Theo giá cơ bản"
                         />
-                      </td>
-                      <td>
-                        {drafts[day] ? (
+                      </label>
+                      {drafts[day] && (
                           <button
                             className="text-link"
                             type="button"
@@ -349,15 +312,11 @@ function InventoryGrid({ room }: { room: string }) {
                           >
                             Hoàn tác
                           </button>
-                        ) : (
-                          <span style={{ color: "#94a3b8" }}>—</span>
-                        )}
-                      </td>
-                    </tr>
+                      )}
+                    </article>
                   );
-                })}
-              </tbody>
-            </table>
+              })}
+            </div>
           </div>
 
           <div className="form-actions" style={{ marginTop: 20 }}>

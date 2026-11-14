@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useApiClient } from "./auth-provider";
 import { type Page, money } from "../../types/shared/booking";
 import { useAuth } from "./auth-provider";
+import { Icon } from "./icon";
 import { ErrorBox, Empty, Pager, Status, useApiData } from "./app-ui";
 import {
   ResourceForm,
@@ -69,14 +70,15 @@ export function PartnerCatalog() {
       : propertyFields;
   return (
     <>
-      <div className="page-heading">
-        <span className="eyebrow">DÀNH CHO CHỦ CƠ SỞ</span>
-        <h1>Chỗ nghỉ của bạn</h1>
-        <p>Chuẩn bị nội dung, tạo phòng và gói giá trước khi gửi duyệt.</p>
+      <div className="page-heading partner-catalog-heading">
+        <div><span className="eyebrow">QUẢN LÝ DANH MỤC</span>
+          <h1>Chỗ nghỉ của bạn</h1>
+          <p>Hoàn thiện hồ sơ, loại phòng và nội dung trước khi gửi quản trị viên duyệt.</p></div>
         <button className="blue-button" onClick={() => setEdit(null)}>
           + Thêm chỗ nghỉ
         </button>
       </div>
+      {data && <div className="partner-catalog-summary"><span className="partner-summary-icon"><Icon name="building" size={19} /></span><div><strong>{data.meta.totalElements}</strong><span>chỗ nghỉ trong hồ sơ của bạn</span></div><small>Trạng thái duyệt và quyền hiển thị được cập nhật từ máy chủ.</small></div>}
       {(loadError || error) && (
         <ErrorBox message={loadError || error} retry={reload} />
       )}{" "}
@@ -103,7 +105,7 @@ export function PartnerCatalog() {
       )}
       <div className="management-grid">
         {data?.content.map((row) => (
-          <article className="surface-card" key={row.id}>
+          <article className="surface-card partner-property-card" key={row.id}>
             <div className="card-top">
               <span className="eyebrow">CƠ SỞ #{row.id}</span>
               <Status value={String(row.status)} />
@@ -175,7 +177,7 @@ export function PropertyRooms({ id }: { id: string }) {
   );
   return (
     <>
-      <Link href={user?.role === "ADMIN" ? "/admin/catalog" : "/partner"} className="back-link">
+      <Link href={user?.role === "ADMIN" ? "/admin/catalog" : "/partner/properties"} className="back-link">
         ← Các chỗ nghỉ
       </Link>
       <div className="page-heading" id="loai-phong">

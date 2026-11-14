@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AuthGate, useApiClient, useAuth } from "../shared/auth-provider";
 import { UserMenu } from "../shared/user-menu";
 import { Icon } from "../shared/icon";
@@ -9,186 +10,126 @@ import type { Page } from "../../types/shared/booking";
 import type { Row } from "../shared/resource-form";
 
 const partnerNavTabs = [
-  { href: "/partner/overview", label: "Tổng quan", icon: "dashboard" as const },
-  { href: "/partner", label: "Chỗ nghỉ", icon: "building" as const },
-  { href: "/partner/inventory", label: "Giá và tồn phòng", icon: "bed" as const },
-  { href: "/partner/bookings", label: "Đơn đặt phòng", icon: "calendar" as const },
-  { href: "/partner/reviews", label: "Đánh giá khách", icon: "document" as const },
-  { href: "/partner/account", label: "Tài khoản", icon: "user" as const },
+  { href: "/partner/overview", label: "Tổng quan", icon: "dashboard" },
+  { href: "/partner/performance", label: "Hiệu suất", icon: "trendingUp" },
+  { href: "/partner/bookings", label: "Đặt phòng", icon: "calendar" },
+  { href: "/partner/inventory", label: "Giá & phòng trống", icon: "bed" },
+  { href: "/partner/properties", label: "Chỗ nghỉ", icon: "building" },
+  { href: "/partner/reviews", label: "Đánh giá", icon: "document" },
+  { href: "/partner/finance", label: "Tài chính", icon: "briefcase" },
+  { href: "/partner/growth", label: "Ưu đãi", icon: "sparkles" },
 ];
 
+function withProperty(href: string, id: string) {
+  return id && ["/partner/overview", "/partner/performance", "/partner/bookings", "/partner/inventory", "/partner/properties", "/partner/reviews", "/partner/finance", "/partner/growth"].includes(href)
+    ? `${href}?propertyId=${encodeURIComponent(id)}`
+    : href;
+}
+
 export function PartnerShell({ children }: { children: React.ReactNode }) {
-  return (
-    <AuthGate roles={["PARTNER"]}>
-      <PartnerShellContent>{children}</PartnerShellContent>
-    </AuthGate>
-  );
+  return <AuthGate roles={["PARTNER"]}><PartnerShellContent>{children}</PartnerShellContent></AuthGate>;
 }
 
 function PartnerShellContent({ children }: { children: React.ReactNode }) {
+  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const drawer = useRef<HTMLDialogElement>(null);
   const { api } = useApiClient();
   const { user } = useAuth();
-
   const [properties, setProperties] = useState<Row[]>([]);
-  const currentPropertyId = searchParams.get("propertyId") || "";
-
-  const tabUrl = (href: string) => currentPropertyId && ["/partner/overview", "/partner/inventory", "/partner/bookings", "/partner/reviews"].includes(href)
-    ? href + "?propertyId=" + encodeURIComponent(currentPropertyId)
-    : href;
-  const isActive = (href: string) => pathname === href ||
-    (href === "/partner" && pathname.startsWith("/partner/properties/")) ||
-    (href === "/partner/bookings" && pathname.startsWith(href + "/"));
-
-  useEffect(() => {
-    drawer.current?.close();
-  }, [pathname]);
+  const [propertyError, setPropertyError] = useState("");
+  const [propertyLoading, setPropertyLoading] = useState(true);
+  const [propertyMenuOpen, setPropertyMenuOpen] = useState(false);
 
   useEffect(() => {
     if (!user) return;
     let active = true;
+    setPropertyLoading(true);
     api<Page<Row>>("partner/properties/mine?page=0&size=50")
-      .then((res) => {
-        if (active && res?.content) {
-          setProperties(res.content);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
+      .then((page) => { if (active) { setProperties(page.content || []); setPropertyError(""); } })
+      .catch((error: Error) => { if (active) setPropertyError(error.message); })
+      .finally(() => { if (active) setPropertyLoading(false); });
+    return () => { active = false; };
   }, [user, api]);
 
+  const propertyId = searchParams.get("propertyId") || (properties[0]?.id ? String(properties[0].id) : "");
+  const selectedProperty = useMemo(
+    () => properties.find((property) => String(property.id) === propertyId),
+    [properties, propertyId],
+  );
+  const isActive = (href: string) => pathname === href || (href === "/partner/properties" && pathname.startsWith("/partner/properties/")) || (href === "/partner/bookings" && pathname.startsWith("/partner/bookings/"));
+
+  function selectProperty(id: string) {
+    setPropertyMenuOpen(false);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("propertyId", id);
+    router.push(`${pathname}?${params.toString()}`);
+  }
+
+  useEffect(() => { drawer.current?.close(); }, [pathname]);
+  useEffect(() => {
+    const propertyScopedRoutes = ["/partner/overview", "/partner/performance", "/partner/bookings", "/partner/inventory", "/partner/reviews", "/partner/finance", "/partner/growth"];
+    if (!propertyLoading && propertyId && propertyScopedRoutes.includes(pathname) && !searchParams.get("propertyId")) {
+      router.replace(`${pathname}?propertyId=${encodeURIComponent(propertyId)}`);
+    }
+  }, [pathname, propertyId, propertyLoading, router, searchParams]);
+
   return (
-    <div className="partner-portal partner-extranet workspace-shell workspace-partner">
-      <header className="partner-extranet-header">
-        <div className="partner-extranet-topbar">
-          <div className="partner-brand-group">
-            <button
-              type="button"
-              className="workspace-menu-toggle"
-              aria-label="Mở menu quản lý"
-              onClick={() => drawer.current?.showModal()}
-            >
-              <Icon name="menu" size={20} />
+    <div className="partner-portal workspace-shell workspace-partner">
+      <header className="partner-header">
+        <div className="partner-header-main">
+          <button type="button" className="partner-menu-button" aria-label="Mở menu quản lý" onClick={() => drawer.current?.showModal()}>
+            <Icon name="menu" size={21} />
+          </button>
+          <Link className="partner-brand" href={withProperty("/partner/overview", propertyId)} aria-label="StayNest Partner — Tổng quan">
+            <span className="partner-brand-symbol">S</span>
+            <span><strong>StayNest</strong><small>Đối tác lưu trú</small></span>
+          </Link>
+
+          <div className="partner-property-picker">
+            <button type="button" className="partner-property-trigger" aria-expanded={propertyMenuOpen} onClick={() => setPropertyMenuOpen((open) => !open)} disabled={!properties.length}>
+              <span className="partner-property-avatar"><Icon name="building" size={17} /></span>
+              <span className="partner-property-label">
+                <small>CƠ SỞ ĐANG QUẢN LÝ</small>
+                <strong>{propertyLoading ? "Đang tải cơ sở…" : selectedProperty?.name || (properties[0]?.name ?? "Chưa có cơ sở")}</strong>
+              </span>
+              <Icon name="chevron" size={15} />
             </button>
-            <Link className="partner-logo-mark" href="/partner/overview">
-              <strong>staynest</strong>
-              <span className="partner-badge-portal">Partner</span>
-            </Link>
+            {propertyMenuOpen && <div className="partner-property-menu" role="menu">
+              <p>Chọn chỗ nghỉ</p>
+              {properties.map((property) => <button key={property.id} type="button" role="menuitem" onClick={() => selectProperty(String(property.id))} aria-current={String(property.id) === propertyId ? "true" : undefined}>
+                <span className="partner-property-avatar"><Icon name="building" size={16} /></span>
+                <span><strong>{String(property.name || `Cơ sở #${property.id}`)}</strong><small>{String(property.city || "")} · #{property.id}</small></span>
+              </button>)}
+              {propertyError && <div className="partner-property-error" role="alert">{propertyError}</div>}
+              <Link href="/partner/properties" onClick={() => setPropertyMenuOpen(false)}>Quản lý chỗ nghỉ</Link>
+            </div>}
           </div>
 
-          <div className="partner-header-center">
-            {properties.length > 0 && (
-              <div className="partner-active-badge">
-                <Icon name="building" size={16} />
-                <span>
-                  {currentPropertyId
-                    ? String(
-                        properties.find((p) => String(p.id) === currentPropertyId)?.name ||
-                          `Cơ sở #${currentPropertyId}`,
-                      )
-                    : "Quản lý chỗ nghỉ"}
-                </span>
-              </div>
-            )}
-          </div>
-
-          <div className="partner-header-actions" >
-            <Link
-              className="partner-public-btn"
-              href={currentPropertyId ? `/properties/${currentPropertyId}` : "/"}
-              target="_blank"
-              rel="noreferrer"
-              title="Xem trang hiển thị công khai trên StayNest"
-            >
-              <Icon name="external" size={14} />
-              <span>Xem trên web</span>
-            </Link>
-            <UserMenu />
-          </div>
+          <Link className="partner-guest-preview" href={propertyId ? `/properties/${propertyId}` : "/"} target="_blank" rel="noreferrer">
+            <Icon name="external" size={16} /><span>Xem trang khách</span>
+          </Link>
+          <div className="partner-account"><UserMenu /></div>
         </div>
-
-        <nav className="partner-extranet-nav" aria-label="Thanh điều hướng đối tác">
-          {partnerNavTabs.map((tab) => {
-            const active = isActive(tab.href);
-            return (
-              <Link
-                key={tab.href}
-                href={tabUrl(tab.href)}
-                className="partner-nav-tab"
-                aria-current={active ? "page" : undefined}
-              >
-                <span>{tab.label}</span>
-              </Link>
-            );
-          })}
+        <nav className="partner-nav" aria-label="Thanh điều hướng đối tác">
+          {partnerNavTabs.map((tab) => <Link key={tab.href} href={withProperty(tab.href, propertyId)} aria-current={isActive(tab.href) ? "page" : undefined}>
+            <Icon name={tab.icon} size={17} /><span>{tab.label}</span>
+          </Link>)}
+          <Link className="partner-account-link" href="/partner/account" aria-current={pathname === "/partner/account" ? "page" : undefined}><Icon name="user" size={17} /><span>Tài khoản</span></Link>
         </nav>
       </header>
 
-      <main id="noi-dung-chinh" tabIndex={-1} className="partner-extranet-main portal-main">
-        {children}
-      </main>
+      <main id="noi-dung-chinh" tabIndex={-1} className="partner-main">{children}</main>
 
-      <footer className="workspace-bottom">
-        <span>StayNest Partner</span>
-        <span>Quản lý đặt phòng và lưu trú</span>
-      </footer>
-
-      {/* Mobile Navigation Drawer */}
-      <dialog ref={drawer} className="workspace-drawer" aria-label="Menu quản lý">
-        <button
-          type="button"
-          className="workspace-drawer-close"
-          aria-label="Đóng menu quản lý"
-          onClick={() => drawer.current?.close()}
-        >
-          <Icon name="close" size={20} />
-        </button>
-        <div className="portal-nav">
-          <Link
-            className="portal-home"
-            href="/partner/overview"
-            onClick={() => drawer.current?.close()}
-            aria-label="StayNest Partner"
-          >
-            <span className="workspace-mark">
-              <Icon name="home" size={22} />
-            </span>
-            <span>
-              <strong>staynest</strong>
-              <small>Cổng đối tác</small>
-            </span>
-          </Link>
-          <nav aria-label="Menu quản lý mobile">
-            <div className="workspace-nav-group">
-              <p>Quản lý cơ sở</p>
-              {partnerNavTabs.map((tab) => {
-                const active = isActive(tab.href);
-                return (
-                  <Link
-                    key={tab.href}
-                    href={tabUrl(tab.href)}
-                    aria-current={active ? "page" : undefined}
-                    onClick={() => drawer.current?.close()}
-                  >
-                    <Icon name={tab.icon} size={18} />
-                    <span>{tab.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          </nav>
-          <div className="workspace-nav-footer">
-            <Link href="/" onClick={() => drawer.current?.close()}>
-              <Icon name="external" size={18} />
-              <span>Trang khách</span>
-            </Link>
-            <small>Hệ sinh thái lưu trú StayNest</small>
-          </div>
-        </div>
+      <dialog ref={drawer} className="workspace-drawer partner-drawer" aria-label="Menu quản lý">
+        <button type="button" className="workspace-drawer-close" aria-label="Đóng menu quản lý" onClick={() => drawer.current?.close()}><Icon name="close" size={20} /></button>
+        <div className="partner-drawer-brand"><span className="partner-brand-symbol">S</span><strong>StayNest Partner</strong></div>
+        <nav aria-label="Menu quản lý mobile">
+          {partnerNavTabs.map((tab) => <Link key={tab.href} href={withProperty(tab.href, propertyId)} aria-current={isActive(tab.href) ? "page" : undefined} onClick={() => drawer.current?.close()}><Icon name={tab.icon} size={18} /><span>{tab.label}</span></Link>)}
+          <Link href="/partner/account" onClick={() => drawer.current?.close()}><Icon name="user" size={18} /><span>Tài khoản</span></Link>
+        </nav>
+        <Link className="partner-drawer-guest" href="/" onClick={() => drawer.current?.close()}>Mở trang đặt phòng</Link>
       </dialog>
     </div>
   );
