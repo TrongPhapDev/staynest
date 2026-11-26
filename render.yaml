@@ -23,6 +23,8 @@ services:
         value: "false"
       - key: APP_SEED_DATA
         value: "true"
+      - key: APP_MEDIA_LOCAL_FALLBACK
+        value: "true"
       - key: VNPAY_ENABLED
         value: "true"
       - key: VNPAY_TERMINAL
