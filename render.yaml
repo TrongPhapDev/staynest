@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: staynest-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    healthCheckPath: /api/v1/public/amenities
+    envVars:
+      - key: SPRING_DATASOURCE_URL
+        sync: false # e.g. jdbc:mysql://<host>:<port>/<db>?useSSL=true&serverTimezone=UTC
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: APP_SECURITY_ALLOWED_ORIGINS
+        sync: false # e.g. https://staynest.vercel.app
+      - key: APP_AUTH_COOKIE_SECURE
+        value: "true"
+      - key: SPRING_JPA_SHOW_SQL
+        value: "false"
+      - key: APP_SEED_DATA
+        value: "true"
+      - key: VNPAY_ENABLED
+        value: "false"
+      - key: VNPAY_TERMINAL
+        sync: false
+      - key: VNPAY_SECRET
+        sync: false
+      - key: VNPAY_RETURN_URL
+        sync: false # e.g. https://staynest.vercel.app/payment/return
