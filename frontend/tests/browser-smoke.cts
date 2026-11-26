@@ -17,6 +17,19 @@ fs.mkdirSync(outputDir, { recursive: true });
   page.on("pageerror", (e) => errors.push(e.message));
   const results = [];
   try {
+    await page.route("**/api/v1/public/properties/top?**", (route) =>
+      route.fulfill({ json: {
+        data: [{
+          id: 101,
+          name: "Chỗ nghỉ mẫu Hà Nội",
+          address: "Hà Nội",
+          reviewCount: 0,
+          amenities: [],
+          galleryImages: [],
+          minPrice: 350000,
+        }],
+      } }),
+    );
     await page.goto(baseUrl, { waitUntil: "networkidle" });
     await page.screenshot({
       path: path.join(outputDir, "desktop.png"),
@@ -28,13 +41,40 @@ fs.mkdirSync(outputDir, { recursive: true });
     );
     await page
       .locator(".destination-card")
-      .filter({ hasText: "Đà Lạt" })
+      .filter({ hasText: "Hà Nội" })
       .click();
-    await page.getByLabel("Điểm đến", { exact: true }).waitFor();
-    await page.waitForFunction(
-      () => document.querySelector<HTMLInputElement>("input[name=city]").value === "Đà Lạt",
-    );
-    results.push("Destination card preselects city");
+    await page.waitForURL("**/destinations/ha-noi");
+    assert.equal(await page.getByRole("combobox", { name: "Điểm đến", exact: true }).inputValue(), "Hà Nội");
+    const calendar = page.getByRole("region", { name: "Lịch chọn kỳ lưu trú" });
+    await calendar.waitFor();
+    const vietnamToday = new Intl.DateTimeFormat("en-CA", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: "Asia/Ho_Chi_Minh",
+    }).format(new Date());
+    const shift = (days: number) => new Date(Date.parse(vietnamToday) + days * 86400000).toISOString().slice(0, 10);
+    const checkIn = shift(2);
+    const checkOut = shift(4);
+    await calendar.getByRole("button", { name: `Nhận phòng ${checkIn}`, exact: true }).click();
+    await calendar.getByRole("button", { name: `Trả phòng ${checkOut}`, exact: true }).click();
+    assert.equal(await calendar.isVisible(), false);
+    await page.getByRole("button", { name: "Kiểm tra phòng trống", exact: true }).click();
+    await calendar.waitFor();
+    assert.equal(new URL(page.url()).pathname, "/destinations/ha-noi");
+    await calendar.getByRole("button", { name: "Đóng lịch", exact: true }).click();
+    const searchScope = await page.locator(".stay-sticky-header").count() > 0
+      ? page.locator(".stay-sticky-header")
+      : page.locator(".stay-hero-search-wrapper");
+    await searchScope.getByRole("button", { name: "TÌM", exact: true }).click();
+    await page.waitForURL("**/search?**");
+    const destinationTrip = new URL(page.url()).searchParams;
+    assert.equal(destinationTrip.get("city"), "Hà Nội");
+    assert.equal(destinationTrip.get("checkIn"), checkIn);
+    assert.equal(destinationTrip.get("checkOut"), checkOut);
+    results.push("Hà Nội opens the calendar; the list CTA returns to it; selected dates reach search");
+    await page.goto(baseUrl + "/?city=" + encodeURIComponent("Đà Lạt"));
+    const destination = page.getByRole("combobox", { name: "Điểm đến", exact: true });
     await page.getByRole("button", { name: "Homestay", exact: true }).click();
     await page.locator(".guest-trigger").click();
     await page
@@ -42,6 +82,11 @@ fs.mkdirSync(outputDir, { recursive: true });
       .click();
     await page.getByRole("button", { name: "Tăng phòng", exact: true }).click();
     await page.getByRole("button", { name: "Xong", exact: true }).click();
+    await page.evaluate(() => window.scrollTo(0, 900));
+    await page.locator(".home-search-docked").waitFor();
+    assert.equal(await destination.inputValue(), "Đà Lạt");
+    assert.match(await page.locator(".home-search-docked .guest-trigger").innerText(), /3 người lớn.*2 phòng/s);
+    results.push("Desktop search docks with the same destination and guest selection");
     await page.route("**/api/search?**", (route) =>
       route.fulfill({
         status: 200,
@@ -87,14 +132,13 @@ fs.mkdirSync(outputDir, { recursive: true });
     );
     results.push("Guest controls and search query preserve 3 adults / 2 rooms");
     assert.match(
-      await page.locator(".property-price strong").innerText(),
+      await page.locator(".stay-final-price strong").innerText(),
       /1\.400\.000/,
     );
-    assert.equal(await page.locator(".review").count(), 0);
-    await page.getByRole("button", { name: "Chi tiết giá" }).click();
-    assert.match(await page.locator(".price-detail").innerText(), /2 phòng/);
+    assert.equal(await page.locator(".stay-score-num").count(), 0);
+    assert.match(await page.locator(".stay-price-subtext").innerText(), /Tổng 1 đêm · 2 phòng/);
     results.push(
-      "Success fixture: total VND price, no invented review, price details",
+      "Success fixture: VND total, night count, room count and no invented score",
     );
     await page.route("**/api/search?**", (route) =>
       route.fulfill({

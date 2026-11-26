@@ -46,7 +46,7 @@ const trip = new URLSearchParams({
   children: "0",
   rooms: "1",
 });
-const out = path.resolve(__dirname, "../test-results/agoda-parity");
+const out = path.resolve(__dirname, "../test-results/staynest-parity");
 fs.mkdirSync(out, { recursive: true });
 
 (async () => {

@@ -118,7 +118,7 @@ async function login(page, role) {
     await page.getByRole("button", { name: "Mở menu quản lý" }).click();
     await page.getByRole("dialog").getByRole("link", { name: "Đánh giá", exact: true }).click();
     await page.getByRole("heading", { name: "Đánh giá từ khách lưu trú" }).waitFor();
-    await page.getByRole("button", { name: "Lọc đánh giá 5 sao" }).click();
+    await page.getByRole("combobox", { name: "Điểm đánh giá" }).selectOption("5");
     await page.getByRole("button", { name: "Phản hồi khách" }).click();
     await page.getByLabel("Phản hồi", { exact: true }).fill("Cảm ơn bạn đã lưu trú.");
     await page.getByRole("button", { name: "Lưu phản hồi" }).click();

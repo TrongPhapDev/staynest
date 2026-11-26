@@ -52,5 +52,14 @@ test-results/
 *.bak
 *.log
 /*.docx
+/*.zip
+uploads/
+backend/uploads/
 /frontend/DEMO_DATA.md
 /frontend/HANDOFF.md
+/backend/src/main/resources/db/clean_demo_data.sql
+/scripts/CleanDemoLabels.java
+/scripts/SeedMissingDemoReviews.java
+/scripts/audit-demo-property-content.cjs
+/scripts/import-demo-photo-files.ps1
+/scripts/upload-demo-property-photos.cjs

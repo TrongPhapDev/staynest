@@ -30,13 +30,13 @@ function rea(args) {
     });
     const page = await context.newPage();
     for (const [name, url] of [
-      ["agoda-home", "https://www.agoda.com/vi-vn/"],
+      ["reference-home", "https://www.agoda.com/vi-vn/"],
       [
-        "agoda-search",
+        "reference-search",
         "https://www.agoda.com/vi-vn/search?city=15932&checkIn=2026-11-10&checkOut=2026-11-12&rooms=1&adults=2&children=0",
       ],
       [
-        "agoda-property",
+        "reference-property",
         "https://www.agoda.com/vi-vn/ana-mandara-villas-dalat-resort-spa/hotel/dalat-vn.html",
       ],
       ["staynest-home", "http://127.0.0.1:3000"],
@@ -75,14 +75,14 @@ function rea(args) {
         await page.locator("body").innerText(),
       );
       console.log(name, page.url(), "REA inspected");
-      if (name === "agoda-search") {
+      if (name === "reference-search") {
         const links = await page
           .locator('a[href*="/hotel/"]')
           .evaluateAll((nodes) =>
             nodes.slice(0, 8).map((a) => ({ text: a.textContent, href: a.getAttribute("href") })),
           );
         fs.writeFileSync(
-          path.join(output, "agoda-hotel-links.json"),
+          path.join(output, "reference-hotel-links.json"),
           JSON.stringify(links, null, 2),
         );
         if (links[0]) {
@@ -96,7 +96,7 @@ function rea(args) {
             endpoint,
           ]).normalized_result.targets.find((t) => t.url === page.url());
           fs.writeFileSync(
-            path.join(output, "agoda-detail.json"),
+            path.join(output, "reference-detail.json"),
             JSON.stringify(
               rea([
                 "inspect-web-page",
@@ -109,11 +109,11 @@ function rea(args) {
             ),
           );
           fs.writeFileSync(
-            path.join(output, "agoda-detail.txt"),
+            path.join(output, "reference-detail.txt"),
             await page.locator("body").innerText(),
           );
           await page.screenshot({
-            path: path.join(output, "agoda-detail.png"),
+            path: path.join(output, "reference-detail.png"),
             fullPage: true,
           });
         }

@@ -16,7 +16,7 @@
     "test:home": "node tests/home-interactions.cts",
     "test:footer": "node tests/footer.cts",
     "typecheck:tests": "tsc -p tsconfig.tests.json",
-    "test:parity": "node tests/agoda-parity.cts",
+    "test:parity": "node tests/staynest-parity.cts",
     "test:experience": "node tests/property-experience.cts",
     "test:reviews": "node tests/property-reviews.cts",
     "test:content-live": "node tests/content-editor-live.cts",
