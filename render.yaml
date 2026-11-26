@@ -24,7 +24,7 @@ services:
       - key: APP_SEED_DATA
         value: "true"
       - key: VNPAY_ENABLED
-        value: "false"
+        value: "true"
       - key: VNPAY_TERMINAL
         sync: false
       - key: VNPAY_SECRET
