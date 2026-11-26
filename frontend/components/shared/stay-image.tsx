@@ -22,16 +22,11 @@ export function StayImage({
         src={
           src!
         }
-        alt={
-          illustrative
-            ? "Không gian lưu trú minh họa"
-            : name
-        }
+        alt={name || "Chỗ nghỉ StayNest"}
         loading="lazy"
         decoding="async"
         onError={fallback ? undefined : () => setFailedSrc(src)}
       />}
-      {illustrative && <span className="ai-image-label">Ảnh minh họa</span>}
     </span>
   );
 }

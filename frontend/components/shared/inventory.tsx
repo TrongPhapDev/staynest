@@ -1,4 +1,5 @@
 "use client";
+import { useInlineValidation } from "./inline-validation";
 import type { InventoryStock as Stock } from "../../types/shared/catalog";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -92,6 +93,13 @@ function InventoryGrid({ room }: { room: string }) {
     new Date(Date.parse(from) + i * 86400000).toISOString().slice(0, 10),
   );
   const calendarOffset = new Date(`${dates[0]}T00:00:00Z`).getUTCDay();
+  const validation = useInlineValidation(Object.fromEntries(dates.flatMap((day) => [
+    [`rooms-${day}`, {
+      required: "Vui lòng nhập tổng số phòng.",
+      invalid: `Nhập số nguyên từ ${rows.get(day)?.reservedRooms || 0} trở lên.`,
+    }],
+    [`price-${day}`, { invalid: "Giá phải là số nguyên từ 0 trở lên." }],
+  ])));
 
   function initial(day: string): Draft {
     const row = rows.get(day);
@@ -124,9 +132,10 @@ function InventoryGrid({ room }: { room: string }) {
     setMessage(`Đã điền nhanh cho toàn bộ ${dates.length} ngày. Hãy bấm "Lưu ngày đã chỉnh" để lưu.`);
   }
 
-  async function save(event: React.FormEvent) {
+  async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || !Object.keys(drafts).length) return;
+    if (!validation.validate(event.currentTarget)) return;
     setBusy(true);
     setError("");
     setMessage("");
@@ -250,7 +259,7 @@ function InventoryGrid({ room }: { room: string }) {
       {loading && <p>Đang tải lịch…</p>}
 
       {data && !loading && (
-        <form onSubmit={save}>
+        <form {...validation.formProps} onSubmit={save}>
           <div className="partner-calendar" aria-label="Lịch giá và phòng trống">
             <div className="partner-calendar-weekdays" aria-hidden="true">
               {["CN", "T2", "T3", "T4", "T5", "T6", "T7"].map((name) => <span key={name}>{name}</span>)}
@@ -274,6 +283,7 @@ function InventoryGrid({ room }: { room: string }) {
                       <label>
                         Tổng phòng
                         <input
+                          {...validation.field(`rooms-${day}`)}
                           aria-label={`Tổng phòng ${day}`}
                           type="number"
                           min={stock?.reservedRooms || 0}
@@ -283,10 +293,12 @@ function InventoryGrid({ room }: { room: string }) {
                           onChange={(e) => change(day, "totalRooms", e.target.value)}
                           disabled={busy}
                         />
+                        {validation.error(`rooms-${day}`)}
                       </label>
                       <label>
                         Giá riêng / đêm
                         <input
+                          {...validation.field(`price-${day}`)}
                           aria-label={`Giá thay thế ${day}`}
                           type="number"
                           min="0"
@@ -296,6 +308,7 @@ function InventoryGrid({ room }: { room: string }) {
                           disabled={busy}
                           placeholder="Theo giá cơ bản"
                         />
+                        {validation.error(`price-${day}`)}
                       </label>
                       {drafts[day] && (
                           <button

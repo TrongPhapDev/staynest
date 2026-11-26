@@ -1,4 +1,5 @@
 "use client";
+import { useInlineValidation } from "../shared/inline-validation";
 import type { AdminStats as Stats } from "../../types/shared/catalog";
 import { useState } from "react";
 import { AdminActivity } from "./admin-activity";
@@ -304,6 +305,7 @@ export function AdminResources({ kind }: { kind: "partners" | "policies" }) {
 
 type Moderated = { property: Row; moderationNote: string | null };
 export function Moderation() {
+  const rejection = useInlineValidation({ reason: { required: "Vui lòng nhập lý do từ chối." } });
   const { api } = useApiClient();
   const [partnerId, setPartnerId] = useState("");
   const [status, setStatus] = useState("PENDING"),
@@ -423,9 +425,11 @@ export function Moderation() {
             )}
             {reject === p.id && (
               <form
+                {...rejection.formProps}
                 className="app-form"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (busy || !rejection.validate(e.currentTarget)) return;
                   void decide(
                     p.id,
                     false,
@@ -435,7 +439,8 @@ export function Moderation() {
               >
                 <label>
                   Lý do từ chối
-                  <textarea name="reason" maxLength={1000} required />
+                  <textarea {...rejection.field("reason")} maxLength={1000} required />
+                  {rejection.error("reason")}
                 </label>
                 <div className="button-row">
                   <button className="danger-button" disabled={busy}>

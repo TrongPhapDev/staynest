@@ -6,6 +6,13 @@ import { UserMenu } from "./user-menu";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
+const guestLinks = [
+  { href: "/stays", label: "Chỗ nghỉ" },
+  { href: "/destinations", label: "Khám phá Việt Nam" },
+  { href: "/about", label: "Vì sao chọn StayNest?" },
+  { href: "/partner", label: "Dành cho đối tác" },
+];
+
 export function Header() {
   const { user, ready } = useAuth();
   const pathname = usePathname();
@@ -56,21 +63,19 @@ export function Header() {
         </span>
       </Link>
       <nav className="main-nav" aria-label="Điều hướng chính">
-        <Link
-          href="/"
-          className={
-            pathname === "/" ||
-            pathname.startsWith("/search") ||
-            pathname.startsWith("/properties")
-              ? "nav-current"
-              : ""
-          }
-        >
-          Chỗ nghỉ
-        </Link>
-        <a href="/#diem-den">Khám phá Việt Nam</a>
-        <a href="/#vi-sao">Vì sao chọn StayNest?</a>
-        <Link href="/partner/login">Dành cho đối tác</Link>
+        {guestLinks.map(({ href, label }) => (
+          <Link
+            key={href}
+            href={href}
+            aria-current={pathname === href ? "page" : undefined}
+            className={pathname === href || pathname.startsWith(href + "/") ||
+              (href === "/stays" && /^(\/search$|\/properties\/)/.test(pathname))
+                ? "nav-current"
+                : undefined}
+          >
+            {label}
+          </Link>
+        ))}
       </nav>
       <div className="header-actions">
         <span className="currency">VND</span>
@@ -85,16 +90,19 @@ export function Header() {
           </>
         )}
         <UserMenu />
-        <a className="header-cta" href="/#tim-phong">
+        <Link className="header-cta" href="/stays">
           Tìm chỗ nghỉ
-        </a>
+        </Link>
         <details className="mobile-menu mobile-nav">
           <summary aria-label="Mở điều hướng">
             <Icon name="menu" />
           </summary>
           <div>
-            <Link href="/">Tìm chỗ nghỉ</Link>
-            <Link href="/#diem-den">Khám phá điểm đến</Link>
+            {guestLinks.map(({ href, label }) => (
+              <Link key={href} href={href} aria-current={pathname === href ? "page" : undefined}>
+                {label}
+              </Link>
+            ))}
             {user ? (
               <>
                 <Link href="/bookings">Đơn của tôi</Link>

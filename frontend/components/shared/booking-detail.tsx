@@ -15,6 +15,7 @@ import {
 } from "../../types/shared/booking";
 import { ErrorBox, Status, Pager } from "./app-ui";
 import { BookingSteps, displayDate } from "./trip-ui";
+import { useInlineValidation } from "./inline-validation";
 
 function gatewayUrl(value: string) {
   try {
@@ -48,6 +49,7 @@ export function BookingDetail({ id }: { id: string }) {
     [now, setNow] = useState(Date.now()),
     [ownsProperty, setOwnsProperty] = useState(false);
   const lock = useRef(false);
+  const cancellation = useInlineValidation({ reason: { required: "Vui lòng nhập lý do hủy đơn." } });
   useEffect(() => {
     if (booking && !["PENDING", "CONFIRMED"].includes(booking.status))
       setCancel(false);
@@ -362,56 +364,71 @@ export function BookingDetail({ id }: { id: string }) {
             <strong>{money(booking.totalPrice)}</strong>
             {portal === "guest" && booking.status === "PENDING" && (
               <>
-                <div className="expiry-box">
+                <div className={`expiry-box${seconds === 0 ? " expiry-box--expired" : ""}`}>
                   {seconds > 0
                     ? `Còn ${Math.floor(seconds / 60)} phút ${seconds % 60} giây giữ phòng`
-                    : "Đã tới hạn giữ phòng. Đang chờ trạng thái mới từ máy chủ."}
+                    : "Hết thời gian giữ phòng. Hệ thống đang cập nhật trạng thái đơn."}
                 </div>
-                <label>
-                  Cổng thanh toán
-                  <select
-                    value={method}
-                    onChange={(e) => setMethod(e.target.value)}
-                    disabled={busy}
-                  >
-                    <option value="VNPAY">VNPAY</option>
-                  </select>
-                </label>
-                <button
-                  className="blue-button"
-                  disabled={busy || seconds === 0}
-                  onClick={() => void pay()}
-                >
-                  {busy ? "Đang xử lý…" : "Tiếp tục thanh toán"}
-                </button>
-                {knownFailed && (
-                  <button
-                    className="outline-button"
-                    disabled={busy || seconds === 0}
-                    onClick={() => void pay(true)}
-                  >
-                    Bắt đầu lần thanh toán mới
-                  </button>
+                {seconds > 0 && (
+                  <>
+                    <label>
+                      Cổng thanh toán
+                      <select
+                        value={method}
+                        onChange={(e) => setMethod(e.target.value)}
+                        disabled={busy}
+                      >
+                        <option value="VNPAY">VNPAY</option>
+                      </select>
+                    </label>
+                    <button
+                      className="blue-button"
+                      disabled={busy}
+                      onClick={() => void pay()}
+                    >
+                      {busy ? "Đang xử lý…" : "Tiếp tục thanh toán"}
+                    </button>
+                    {knownFailed && (
+                      <button
+                        className="outline-button"
+                        disabled={busy}
+                        onClick={() => void pay(true)}
+                      >
+                        Bắt đầu lần thanh toán mới
+                      </button>
+                    )}
+                    <p className="muted-note">
+                      Kết quả thanh toán được cập nhật sau khi hệ thống xác minh giao dịch.
+                    </p>
+                  </>
                 )}
-                <p className="muted-note">
-                  Kết quả thanh toán được cập nhật sau khi hệ thống xác minh giao dịch.
-                </p>
+                {seconds === 0 && (
+                  <p className="muted-note">
+                    Vui lòng tạo đơn mới để tiếp tục đặt phòng.{" "}
+                    <Link className="text-link" href="/">Tìm chỗ nghỉ</Link>
+                  </p>
+                )}
               </>
             )}
             {portal !== "partner" && ["PENDING", "CONFIRMED"].includes(booking.status) && (
               <button
                 className="danger-button"
                 disabled={busy}
-                onClick={() => setCancel((v) => !v)}
+                onClick={() => {
+                  cancellation.clear("reason");
+                  setCancel((v) => !v);
+                }}
               >
                 Yêu cầu hủy đơn
               </button>
             )}
             {cancel && (
               <form
+                {...cancellation.formProps}
                 className="app-form cancel-form"
                 onSubmit={(e) => {
                   e.preventDefault();
+                  if (!cancellation.validate(e.currentTarget)) return;
                   const reason = String(
                     new FormData(e.currentTarget).get("reason"),
                   );
@@ -420,7 +437,8 @@ export function BookingDetail({ id }: { id: string }) {
               >
                 <label>
                   Lý do hủy
-                  <textarea name="reason" required maxLength={255} />
+                  <textarea {...cancellation.field("reason")} required maxLength={255} />
+                  {cancellation.error("reason")}
                 </label>
                 <div className="cancellation-warning">
                   <strong>Kiểm tra trước khi xác nhận hủy</strong>
@@ -444,8 +462,8 @@ export function BookingDetail({ id }: { id: string }) {
                 >
                   Giữ lại đơn
                 </button>
-                <button className="danger-button" disabled={busy}>
-                  Xác nhận hủy đơn
+                <button className="danger-button" disabled={busy} aria-busy={busy}>
+                  {busy ? "Đang hủy đơn…" : "Xác nhận hủy đơn"}
                 </button>
               </form>
             )}

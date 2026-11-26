@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useId } from "react";
+import { useEffect, useRef, useState, useId, useTransition } from "react";
+import { useInlineValidation } from "./inline-validation";
 import { useRouter } from "next/navigation";
 import { Icon } from "./icon";
 import { cities, dateInVietnam } from "./search-form";
@@ -28,6 +29,10 @@ export interface StaySearchBarProps {
     children?: string | number;
     rooms?: string | number;
     propertyType?: string;
+    starRating?: string;
+    minTotalPrice?: string;
+    maxTotalPrice?: string;
+    sort?: string;
   };
   propertyDestination?: { id: string; name?: string; city?: string };
 
@@ -51,6 +56,25 @@ const iso = (date: Date) => date.toISOString().slice(0, 10);
 function monthDate(value: string) {
   const date = new Date(`${value}T12:00:00Z`);
   return Number.isNaN(date.getTime()) ? new Date() : date;
+}
+
+const tripWeekday = new Intl.DateTimeFormat("vi-VN", { weekday: "long", timeZone: "UTC" });
+
+function StayDateText({ value, placeholder, showWeekday }: { value: string; placeholder: string; showWeekday: boolean }) {
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value));
+  return (
+    <div className="stay-date-text">
+      <span className="stay-date-title">
+        {showWeekday && valid ? (
+          <>
+            <span className="stay-date-long">{formatDisplayDate(value)}</span>
+            <span className="stay-date-short">{value.split("-").reverse().join("/")}</span>
+          </>
+        ) : value ? formatDisplayDate(value) : placeholder}
+      </span>
+      {showWeekday && valid && <small className="stay-date-weekday">{tripWeekday.format(new Date(value))}</small>}
+    </div>
+  );
 }
 
 function formatDisplayDate(dateStr: string) {
@@ -84,11 +108,12 @@ export function StaySearchBar({
   submitLabel = "TÌM",
 }: StaySearchBarProps) {
   const router = useRouter();
+  const [searching, startSearch] = useTransition();
   const today = dateInVietnam();
 
   // Internal state for uncontrolled mode
   const [internalCity, setInternalCity] = useState(
-    defaults?.city || "Vũng Tàu",
+    defaults?.city || "",
   );
   const [internalCheckIn, setInternalCheckIn] = useState(
     defaults?.checkIn || dateInVietnam(1),
@@ -161,6 +186,8 @@ export function StaySearchBar({
 
   const [guestOpen, setGuestOpen] = useState(false);
   const [destinationOpen, setDestinationOpen] = useState(false);
+  const [formError, setFormError] = useState("");
+  const validation = useInlineValidation({ city: { required: "Vui lòng nhập hoặc chọn điểm đến." } });
   const [activeCityIndex, setActiveCityIndex] = useState(-1);
 
   // Calendar draft state
@@ -189,6 +216,7 @@ export function StaySearchBar({
   const listId = useId();
   const searchBarRef = useRef<HTMLDivElement>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
+  const dateTriggerRef = useRef<HTMLDivElement>(null);
   const guestRef = useRef<HTMLDivElement>(null);
   const destRef = useRef<HTMLDivElement>(null);
   const destInputRef = useRef<HTMLInputElement>(null);
@@ -212,13 +240,13 @@ export function StaySearchBar({
     function handlePointerDown(e: PointerEvent) {
       const target = e.target as Node;
       if (calendarOpen && calendarRef.current && !calendarRef.current.contains(target)) {
-        const dateTrigger = searchBarRef.current?.querySelector(".agoda-date-col");
+        const dateTrigger = searchBarRef.current?.querySelector(".stay-date-col");
         if (!dateTrigger || !dateTrigger.contains(target)) {
           setCalendarOpen(false);
         }
       }
       if (guestOpen && guestRef.current && !guestRef.current.contains(target)) {
-        const guestTrigger = searchBarRef.current?.querySelector(".agoda-guest-col");
+        const guestTrigger = searchBarRef.current?.querySelector(".stay-guest-col");
         if (!guestTrigger || !guestTrigger.contains(target)) {
           setGuestOpen(false);
         }
@@ -230,6 +258,9 @@ export function StaySearchBar({
 
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
+        if (calendarRef.current?.contains(document.activeElement)) {
+          dateTriggerRef.current?.focus({ preventScroll: true });
+        }
         setCalendarOpen(false);
         setGuestOpen(false);
         setDestinationOpen(false);
@@ -286,8 +317,18 @@ export function StaySearchBar({
   }
 
   // Handle submit (both controlled and uncontrolled)
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (searching) return;
+    setFormError("");
+    if (!validation.validate(e.currentTarget)) return;
+    const nights = (Date.parse(checkOut) - Date.parse(checkIn)) / 86400000;
+    if (checkIn < today || checkIn > horizon || !Number.isInteger(nights) || nights < 1 || nights > 30) {
+      setFormError("Chọn kỳ lưu trú từ 1 đến 30 đêm, với ngày nhận phòng trong vòng 365 ngày tới.");
+      dateTriggerRef.current?.focus();
+      return;
+    }
+    setFormError("");
     setCalendarOpen(false);
     setGuestOpen(false);
     setDestinationOpen(false);
@@ -305,9 +346,13 @@ export function StaySearchBar({
       children: String(childrenCount),
       rooms: String(rooms),
     });
+    for (const key of ["propertyType", "starRating", "minTotalPrice", "maxTotalPrice", "sort"] as const) {
+      const value = defaults?.[key];
+      if (value) params.set(key, value);
+    }
 
     if (onSearchSubmit) {
-      onSearchSubmit(params);
+      startSearch(() => onSearchSubmit(params));
       return;
     }
 
@@ -322,64 +367,81 @@ export function StaySearchBar({
         destCity.includes(typedCity) ||
         (destName && typedCity.includes(destName)));
 
-    if (propertyDestination && isMatch) {
-      router.push(`/properties/${propertyDestination.id}?${params.toString()}`);
-    } else {
-      router.push(`/search?${params.toString()}`);
-    }
+    const path = propertyDestination && isMatch ? `/properties/${propertyDestination.id}` : "/search";
+    startSearch(() => router.push(`${path}?${params}`));
   };
 
   return (
     <div
-      className={`agoda-search-bar ${isSticky ? "agoda-bar-sticky" : "agoda-bar-hero"}`}
+      className={`stay-search-bar ${isSticky ? "stay-bar-sticky" : "stay-bar-hero"}`}
       ref={searchBarRef}
     >
       <form
-        className="agoda-search-form-inner"
+        {...validation.formProps}
+        className="stay-search-form-inner"
         onSubmit={handleFormSubmit}
       >
         {/* CỘT 1: ĐIỂM ĐẾN / KHÁCH SẠN */}
-        <div className="agoda-col agoda-dest-col" ref={destRef}>
-          <Icon name="search" size={20} className="agoda-icon" />
+        <div className="stay-col stay-dest-col" ref={destRef}>
+          <Icon name="search" size={20} className="stay-icon" />
+          <div className="stay-dest-control">
           <input
+            {...validation.field("city")}
             ref={destInputRef}
             type="text"
-            className="agoda-dest-input"
+            className="stay-dest-input"
             placeholder="Bạn muốn đi đâu?"
             value={city}
             onFocus={() => setDestinationOpen(true)}
             onChange={(e) => {
               onCityChange(e.target.value);
+              setActiveCityIndex(-1);
               setDestinationOpen(true);
             }}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && activeCityIndex >= 0 && cityMatches[activeCityIndex]) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                setDestinationOpen(true);
+                if (!cityMatches.length) return;
+                const forward = e.key === "ArrowDown";
+                setActiveCityIndex((value) => value < 0
+                  ? forward ? 0 : cityMatches.length - 1
+                  : (value + (forward ? 1 : -1) + cityMatches.length) % cityMatches.length);
+              } else if (e.key === "Enter" && destinationOpen && activeCityIndex >= 0 && cityMatches[activeCityIndex]) {
                 e.preventDefault();
                 onCityChange(cityMatches[activeCityIndex]);
+                validation.clear("city");
                 setDestinationOpen(false);
               }
             }}
             required
             autoComplete="off"
+            role="combobox"
+            aria-expanded={destinationOpen}
             aria-autocomplete="list"
-            aria-controls={listId}
-            aria-label="Điểm đến hoặc tên khách sạn"
+            aria-controls={destinationOpen ? listId : undefined}
+            aria-activedescendant={destinationOpen && cityMatches[activeCityIndex] ? `${listId}-${activeCityIndex}` : undefined}
+            aria-label={propertyDestination ? "Điểm đến hoặc tên chỗ nghỉ hiện tại" : "Điểm đến"}
           />
+          {validation.error("city")}
+          </div>
 
           {destinationOpen && (
-            <div className="agoda-dest-popover" id={listId} role="listbox">
-              <p className="agoda-dest-popover-title">
+            <div className="stay-dest-popover" id={listId} role="listbox">
+              <p className="stay-dest-popover-title">
                 {city ? "Điểm đến phù hợp" : "Bạn muốn khám phá nơi nào?"}
               </p>
               <ul>
                 {cityMatches.map((item, idx) => (
                   <li
                     key={item}
+                    id={`${listId}-${idx}`}
                     role="option"
                     aria-selected={activeCityIndex === idx}
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => {
                       onCityChange(item);
+                      validation.clear("city");
                       setDestinationOpen(false);
                     }}
                   >
@@ -397,7 +459,8 @@ export function StaySearchBar({
 
         {/* CỘT 2: NGÀY NHẬN PHÒNG & TRẢ PHÒNG */}
         <div
-          className="agoda-col agoda-date-col"
+          className="stay-col stay-date-col"
+          ref={dateTriggerRef}
           onClick={() => {
             setCalendarOpen(!calendarOpen);
             setChoosingEnd(false);
@@ -406,39 +469,50 @@ export function StaySearchBar({
           }}
           role="button"
           tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              event.currentTarget.click();
+            }
+          }}
           aria-expanded={calendarOpen}
           aria-label="Chọn ngày nhận và trả phòng"
+          aria-describedby={formError ? `${listId}-dates-error` : undefined}
         >
-          <div className="agoda-date-sub">
-            <Icon name="calendar" size={18} className="agoda-icon" />
-            <div className="agoda-date-text">
-              <span className="agoda-date-title">
-                {checkIn ? formatDisplayDate(checkIn) : "Nhận phòng"}
-              </span>
-            </div>
+          <div className="stay-date-sub">
+            <Icon name="calendar" size={18} className="stay-icon" />
+            <StayDateText value={checkIn} placeholder="Nhận phòng" showWeekday={Boolean(propertyDestination)} />
           </div>
 
-          <div className="agoda-date-separator" />
+          <div className="stay-date-separator" />
 
-          <div className="agoda-date-sub">
-            <Icon name="calendar" size={18} className="agoda-icon" />
-            <div className="agoda-date-text">
-              <span className="agoda-date-title">
-                {checkOut ? formatDisplayDate(checkOut) : "Trả phòng"}
-              </span>
-            </div>
+          <div className="stay-date-sub">
+            <Icon name="calendar" size={18} className="stay-icon" />
+            <StayDateText value={checkOut} placeholder="Trả phòng" showWeekday={Boolean(propertyDestination)} />
           </div>
 
-          {/* AGODA 2-MONTH CALENDAR POPOVER */}
+          {/* 2-MONTH CALENDAR POPOVER */}
           {calendarOpen && (
             <div
-              className="agoda-calendar-popover"
+              className="stay-calendar-popover"
               ref={calendarRef}
+              role="region"
+              aria-label="Lịch chọn kỳ lưu trú"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="agoda-cal-heading">
-                <h4>Xác nhận ngày quý khách đến/đi để xem giá</h4>
-                <div className="agoda-cal-status-box">
+              <div className="stay-cal-heading">
+                <div className="stay-cal-title">
+                  <h4>{choosingEnd ? "Chọn ngày trả phòng" : "Chọn ngày nhận phòng"}</h4>
+                  <button
+                    type="button"
+                    aria-label="Đóng lịch"
+                    onClick={() => {
+                      setCalendarOpen(false);
+                      dateTriggerRef.current?.focus({ preventScroll: true });
+                    }}
+                  >×</button>
+                </div>
+                <div className="stay-cal-status-box" role="status">
                   <span>
                     {choosingEnd
                       ? `${formatDisplayDate(draftStart)} - Chọn ngày trả phòng (tối đa 30 đêm)`
@@ -449,10 +523,10 @@ export function StaySearchBar({
                 </div>
               </div>
 
-              <div className="agoda-cal-nav">
+              <div className="stay-cal-nav">
                 <button
                   type="button"
-                  className="agoda-cal-nav-btn"
+                  className="stay-cal-nav-btn"
                   disabled={calendarMonth.slice(0, 7) <= today.slice(0, 7)}
                   onClick={() => moveMonth(-1)}
                   aria-label="Tháng trước"
@@ -461,7 +535,7 @@ export function StaySearchBar({
                 </button>
                 <button
                   type="button"
-                  className="agoda-cal-nav-btn"
+                  className="stay-cal-nav-btn"
                   disabled={calendarMonth.slice(0, 7) >= horizon.slice(0, 7)}
                   onClick={() => moveMonth(1)}
                   aria-label="Tháng sau"
@@ -470,7 +544,7 @@ export function StaySearchBar({
                 </button>
               </div>
 
-              <div className="agoda-cal-grid-2col">
+              <div className="stay-cal-grid-2col">
                 {[0, 1].map((offset) => {
                   const date = new Date(
                     Date.UTC(
@@ -488,8 +562,8 @@ export function StaySearchBar({
                   const monthLabel = `Tháng ${date.getUTCMonth() + 1} ${date.getUTCFullYear()}`;
 
                   return (
-                    <div className="agoda-cal-month" key={offset}>
-                      <div className="agoda-cal-month-title">{monthLabel}</div>
+                    <div className="stay-cal-month" key={offset}>
+                      <div className="stay-cal-month-title">{monthLabel}</div>
                       <table>
                         <thead>
                           <tr>
@@ -517,7 +591,6 @@ export function StaySearchBar({
                                     ),
                                   );
 
-                                  const isPast = cellIso < today;
                                   const isSelectedStart = cellIso === startVal;
                                   const isSelectedEnd = cellIso === endVal;
                                   const isInRange =
@@ -527,7 +600,7 @@ export function StaySearchBar({
                                     ? cellIso <= draftStart ||
                                       Date.parse(cellIso) - Date.parse(draftStart) >
                                         30 * 86400000
-                                    : isPast;
+                                    : cellIso < today || cellIso > horizon;
 
                                   return (
                                     <td
@@ -544,6 +617,8 @@ export function StaySearchBar({
                                     >
                                       <button
                                         type="button"
+                                        aria-label={`${choosingEnd ? "Trả" : "Nhận"} phòng ${cellIso}`}
+                                        aria-pressed={isSelectedStart || isSelectedEnd}
                                         disabled={disabled}
                                         onClick={() => {
                                           if (!choosingEnd) {
@@ -551,8 +626,10 @@ export function StaySearchBar({
                                             setChoosingEnd(true);
                                           } else {
                                             onDatesChange(draftStart, cellIso);
+                                            setFormError("");
                                             setCalendarOpen(false);
                                             setChoosingEnd(false);
+                                            dateTriggerRef.current?.focus({ preventScroll: true });
                                           }
                                         }}
                                       >
@@ -576,7 +653,7 @@ export function StaySearchBar({
 
         {/* CỘT 3: SỐ LƯỢNG KHÁCH & PHÒNG */}
         <div
-          className="agoda-col agoda-guest-col"
+          className="stay-col stay-guest-col"
           onClick={() => {
             setGuestOpen((v) => !v);
             setCalendarOpen(false);
@@ -584,21 +661,27 @@ export function StaySearchBar({
           }}
           role="button"
           tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              event.currentTarget.click();
+            }
+          }}
           aria-expanded={guestOpen}
           aria-label="Chọn số khách và số phòng"
         >
-          <Icon name="people" size={20} className="agoda-icon" />
-          <div className="agoda-guest-text">
-            <span className="agoda-guest-summary">
+          <Icon name="people" size={20} className="stay-icon" />
+          <div className="stay-guest-text">
+            <span className="stay-guest-summary">
               {adults} người lớn{childrenCount > 0 ? `, ${childrenCount} trẻ em` : ""}
             </span>
-            <small className="agoda-rooms-summary">{rooms} phòng</small>
+            <small className="stay-rooms-summary">{rooms} phòng</small>
           </div>
-          <Icon name="chevron" size={16} className="agoda-chevron" />
+          <Icon name="chevron" size={16} className="stay-chevron" />
 
           {guestOpen && (
             <div
-              className="agoda-guest-popover"
+              className="stay-guest-popover"
               ref={guestRef}
               onClick={(e) => e.stopPropagation()}
             >
@@ -628,14 +711,15 @@ export function StaySearchBar({
                   max: 10,
                 },
               ].map((item) => (
-                <div className="agoda-guest-row" key={item.name}>
+                <div className="stay-guest-row" key={item.name}>
                   <div>
                     <strong>{item.name}</strong>
                     <small>{item.hint}</small>
                   </div>
-                  <div className="agoda-stepper">
+                  <div className="stay-stepper">
                     <button
                       type="button"
+                      aria-label={`Giảm ${item.name.toLowerCase()}`}
                       disabled={item.value <= item.min}
                       onClick={() => item.set(item.value - 1)}
                     >
@@ -644,6 +728,7 @@ export function StaySearchBar({
                     <span>{item.value}</span>
                     <button
                       type="button"
+                      aria-label={`Tăng ${item.name.toLowerCase()}`}
                       disabled={item.value >= item.max}
                       onClick={() => item.set(item.value + 1)}
                     >
@@ -654,7 +739,7 @@ export function StaySearchBar({
               ))}
               <button
                 type="button"
-                className="agoda-guest-done-btn"
+                className="stay-guest-done-btn"
                 onClick={() => setGuestOpen(false)}
               >
                 Xong
@@ -664,10 +749,11 @@ export function StaySearchBar({
         </div>
 
         {/* CỘT 4: NÚT TÌM CHỖ NGHỈ */}
-        <button type="submit" className="agoda-search-btn">
-          {submitLabel}
+        <button type="submit" className="stay-search-btn" disabled={searching} aria-busy={searching}>
+          {searching ? (propertyDestination ? "Đang cập nhật…" : "Đang tìm…") : submitLabel}
         </button>
       </form>
+      {formError && <p id={`${listId}-dates-error`} className="stay-search-error" role="alert">{formError}</p>}
     </div>
   );
 }

@@ -1,17 +1,21 @@
 "use client";
 
-export function AgodaSearchLoadingModal({
+export function StaySearchLoadingModal({
   open,
+  title = "Xin chờ một lát!",
+  message = "Chúng tôi đang tìm các kỳ lưu trú tuyệt vời cho ngày và điểm đến của quý khách.",
 }: {
   open: boolean;
+  title?: string;
+  message?: string;
 }) {
   if (!open) return null;
 
   return (
-    <div className="agoda-loading-backdrop">
-      <div className="agoda-loading-modal" role="dialog" aria-modal="true">
-        <div className="agoda-loading-icon">
-          {/* Animated Parachute Bee / Travel Icon */}
+    <div className="stay-loading-backdrop">
+      <div className="stay-loading-modal" role="dialog" aria-modal="true">
+        <div className="stay-loading-icon">
+          {/* Animated Mascot / Travel Icon */}
           <svg width="72" height="72" viewBox="0 0 72 72" fill="none" xmlns="http://www.w3.org/2000/svg">
             {/* Parachute Canopy */}
             <path
@@ -40,11 +44,13 @@ export function AgodaSearchLoadingModal({
             <ellipse cx="45" cy="43" rx="4" ry="2.5" fill="#E2EAFC" stroke="#8CAEEB" strokeWidth="1" transform="rotate(20 45 43)" />
           </svg>
         </div>
-        <h3>Xin chờ một lát!</h3>
-        <p>Chúng tôi đang tìm các kỳ lưu trú tuyệt vời cho ngày và điểm đến của quý khách.</p>
-        <div className="agoda-loading-spinner" />
+        <h3>{title}</h3>
+        <p>{message}</p>
+        <div className="stay-loading-spinner" />
       </div>
     </div>
   );
 }
+
+
 

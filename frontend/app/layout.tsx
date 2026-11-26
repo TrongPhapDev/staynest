@@ -5,6 +5,8 @@ import "./property.css";
 import "./ui-refresh.css";
 import "./partner.css";
 import "./partner-portal.css";
+import "./guest-booking.css";
+import "./partner-workspace.css";
 
 import { Suspense } from "react";
 import { GuestSession } from "../components/shared/auth-provider";

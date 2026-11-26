@@ -17,6 +17,25 @@ export default async function PaymentReturn({
     Number.isSafeInteger(Number(raw))
       ? raw
       : null;
+
+  // Process VNPAY callback parameters if present (essential for local dev & immediate confirmation fallback)
+  if (params.vnp_SecureHash) {
+    const vnpParams = new URLSearchParams();
+    for (const [key, val] of Object.entries(params)) {
+      if (key.startsWith("vnp_") && typeof val === "string") {
+        vnpParams.set(key, val);
+      }
+    }
+    const apiUrl = process.env.STAYNEST_API_URL || "http://127.0.0.1:8080";
+    try {
+      await fetch(`${apiUrl}/api/v1/payments/callback/vnpay?${vnpParams.toString()}`, {
+        cache: "no-store",
+      });
+    } catch {
+      // Callback errors handled by status polling
+    }
+  }
+
   return (
     <>
       <Header />

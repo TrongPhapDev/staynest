@@ -44,9 +44,16 @@ export function DestinationCarousel({
   const scroll = (direction: "left" | "right") => {
     const el = scrollRef.current;
     if (!el) return;
-    const cardWidth = 220; // xấp xỉ 1 card + gap
-    const scrollAmount = direction === "left" ? -cardWidth * 2 : cardWidth * 2;
-    el.scrollBy({ left: scrollAmount, behavior: "smooth" });
+    const cards = el.querySelectorAll("a");
+    const step = cards.length > 1
+      ? cards[1].offsetLeft - cards[0].offsetLeft
+      : el.clientWidth;
+    const distance = step * Math.max(1, Math.floor(el.clientWidth / step) - 1);
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollBy({
+      left: direction === "left" ? -distance : distance,
+      behavior: reducedMotion ? "instant" : "smooth",
+    });
   };
 
   return (
@@ -72,7 +79,7 @@ export function DestinationCarousel({
             <div
               className={`destination-photo photo-${d.image}`}
               role="img"
-              aria-label={`Không gian du lịch minh họa cho ${d.name}`}
+              aria-label={`Điểm đến du lịch ${d.name}`}
             />
             <h3>{d.name}</h3>
             <p>{d.text}</p>

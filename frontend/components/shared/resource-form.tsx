@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ErrorBox } from "./app-ui";
+import { useInlineValidation } from "./inline-validation";
 export type Field = {
   name: string;
   label: string;
@@ -42,6 +43,12 @@ export function ResourceForm({
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const validation = useInlineValidation(Object.fromEntries(
+    fields.map((field) => [field.name, {
+      required: `Vui lòng điền mục “${field.label}”.`,
+      invalid: field.type === "email" ? "Email chưa đúng định dạng." : undefined,
+    }]),
+  ));
   return (
     <section className="surface-card editor-card">
       <div className="editor-heading">
@@ -51,10 +58,12 @@ export function ResourceForm({
         </button>
       </div>
       <form
+        {...validation.formProps}
         className="app-form form-grid"
         onSubmit={async (event) => {
           event.preventDefault();
           if (busy) return;
+          if (!validation.validate(event.currentTarget)) return;
           const values = new FormData(event.currentTarget);
           const body: Record<string, unknown> = {};
           for (const field of fields) {
@@ -93,14 +102,14 @@ export function ResourceForm({
               {field.required && " *"}
               {field.type === "textarea" ? (
                 <textarea
-                  name={field.name}
+                  {...validation.field(field.name)}
                   defaultValue={String(initial[field.name] ?? "")}
                   maxLength={field.maxLength || 10000}
                   required={field.required}
                 />
               ) : field.type === "select" ? (
                 <select
-                  name={field.name}
+                  {...validation.field(field.name)}
                   defaultValue={String(
                     initial[field.name] ?? field.options?.[0]?.value ?? "",
                   )}
@@ -115,13 +124,13 @@ export function ResourceForm({
               ) : field.type === "checkbox" ? (
                 <input
                   className="checkbox-input"
-                  name={field.name}
+                  {...validation.field(field.name)}
                   type="checkbox"
                   defaultChecked={initial[field.name] === true}
                 />
               ) : (
                 <input
-                  name={field.name}
+                  {...validation.field(field.name)}
                   readOnly={field.readOnly}
                   autoComplete={
                     field.type === "password" ? "new-password" : undefined
@@ -136,6 +145,7 @@ export function ResourceForm({
                 />
               )}{" "}
               {field.hint && <small>{field.hint}</small>}
+              {validation.error(field.name)}
             </label>
           ))}
         </fieldset>

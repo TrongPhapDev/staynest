@@ -1,5 +1,11 @@
 export function catalogLabel(value: string | null | undefined, fallback = "") {
-  return value?.replace(/^\[DEMO\]\s*/i, "") || fallback;
+  if (!value) return fallback;
+  return value
+    .replace(/^\[DEMO\]\s*/i, "")
+    .replace(/g\?m b\?a s[aá]ng/gi, "gồm bữa sáng")
+    .replace(/bao g\?m/gi, "bao gồm")
+    .replace(/b\?a s[aá]ng/gi, "bữa sáng")
+    || fallback;
 }
 
 export function catalogDescription(value: string | null | undefined) {

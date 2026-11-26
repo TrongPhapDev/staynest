@@ -15,8 +15,8 @@ export default async function SearchPage({
   return (
     <>
       <Header />
-      <div className="agoda-sticky-header">
-        <div className="agoda-sticky-inner">
+      <div className="stay-sticky-header results-search-dock">
+        <div className="stay-sticky-inner">
           <StaySearchBar
             key={JSON.stringify(params)}
             defaults={params}

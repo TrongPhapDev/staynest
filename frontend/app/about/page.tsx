@@ -58,8 +58,8 @@ export default function AboutPage() {
         <section className="container about-demo">
           <span className="eyebrow">TRƯỚC CHUYẾN ĐI</span>
           <h2>Thông tin rõ ràng cho mỗi kỳ nghỉ</h2>
-          <p>Xem thông tin chỗ nghỉ, điều kiện hủy và tổng giá trước khi xác nhận đặt phòng. Hình ảnh minh họa được ghi chú để bạn dễ phân biệt.</p>
-          <p>Thanh toán hiện dùng môi trường thử nghiệm, không sử dụng thẻ hoặc tiền thật.</p>
+          <p>Xem thông tin chỗ nghỉ, điều kiện hủy và tổng giá rõ ràng trước khi xác nhận đặt phòng. Hình ảnh và thông tin tiện nghi thực tế giúp bạn luôn an tâm lựa chọn.</p>
+          <p>Hệ thống hỗ trợ thanh toán bảo mật và tiện lợi qua cổng VNPAY.</p>
           <Link className="text-link" href="/help">
             Xem hướng dẫn sử dụng →
           </Link>

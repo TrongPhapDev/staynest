@@ -54,6 +54,7 @@ export type SearchResultsProperty = {
   totalPrice: number;
   currency: string;
   minRoomsAvailable: number;
+  latestReviewComment?: string | null;
 };
 
 export type SearchResultsPage = {
@@ -70,6 +71,8 @@ export type HomeStaysStay = {
   id: number;
   name: string;
   starRating: number | null;
+  reviewRating?: number | null;
+  reviewCount?: number | null;
   primaryImageUrl: string | null;
   primaryImageAi?: boolean;
   totalPrice: number;

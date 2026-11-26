@@ -7,6 +7,12 @@ function monthDate(value: string) {
   const date = new Date(`${value}T12:00:00Z`);
   return Number.isNaN(date.getTime()) ? new Date() : date;
 }
+
+function firstDay(value: string) {
+  const date = monthDate(value);
+  date.setUTCDate(1);
+  return iso(date);
+}
 export function StayCalendar({
   today,
   checkIn,
@@ -25,29 +31,27 @@ export function StayCalendar({
   calendarTitle?: string;
 }) {
   const [open, setOpen] = useState(autoOpen);
-  useEffect(() => {
-    if (autoOpen || (calendarTriggerKey !== undefined && calendarTriggerKey > 0)) {
-      setOpen(true);
-    }
-  }, [autoOpen, calendarTriggerKey]);
-  const [month, setMonth] = useState(() =>
-    iso(
-      new Date(
-        Date.UTC(
-          monthDate(checkIn || today).getUTCFullYear(),
-          monthDate(checkIn || today).getUTCMonth(),
-          1,
-          12,
-        ),
-      ),
-    ),
-  );
+  const initialMonth = firstDay(checkIn >= today ? checkIn : today);
+  const [month, setMonth] = useState(initialMonth);
   const [choosingEnd, setChoosingEnd] = useState(false);
   const [draftStart, setDraftStart] = useState(checkIn);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLElement>(null);
+  const lastTriggerKey = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (autoOpen) setOpen(true);
+  }, [autoOpen]);
+  useEffect(() => {
+    if (!calendarTriggerKey || calendarTriggerKey === lastTriggerKey.current) return;
+    lastTriggerKey.current = calendarTriggerKey;
+    setMonth(initialMonth);
+    setChoosingEnd(false);
+    setOpen(true);
+  }, [calendarTriggerKey, initialMonth]);
   useEffect(() => {
     if (!open) return;
+    heading.current?.focus({ preventScroll: true });
     const outside = (event: PointerEvent) => {
       if (!panel.current?.contains(event.target as Node)) setOpen(false);
     };
@@ -90,15 +94,18 @@ export function StayCalendar({
       <button
         type="button"
         className="calendar-trigger"
+        aria-label="Chọn ngày trên lịch"
+        title="Chọn ngày trên lịch"
         ref={trigger}
         aria-expanded={open}
-        aria-controls="stay-calendar-panel"
+        aria-controls={open ? "stay-calendar-panel" : undefined}
         onClick={() => {
+          if (!open) setMonth(initialMonth);
           setOpen((v) => !v);
           setChoosingEnd(false);
         }}
       >
-        <Icon name="calendar" size={15} /> Chọn ngày trên lịch
+        <Icon name="chevron" size={17} />
       </button>
       {open && (
         <section
@@ -115,7 +122,7 @@ export function StayCalendar({
         >
           <div className="calendar-heading">
             <div>
-              <strong>{calendarTitle || "Chọn ngày cho chuyến đi"}</strong>
+              <strong ref={heading} tabIndex={-1}>{calendarTitle || "Lịch lưu trú"}</strong>
               <p role="status">
                 {choosingEnd
                   ? "Tiếp theo: chọn ngày trả phòng (tối đa 30 đêm)"
@@ -133,16 +140,15 @@ export function StayCalendar({
               disabled={month.slice(0, 7) <= today.slice(0, 7)}
               onClick={() => move(-1)}
             >
-              ←
+              <Icon name="arrow" size={19} />
             </button>
-            <span>Ngày lưu trú theo giờ Việt Nam</span>
             <button
               type="button"
               aria-label="Tháng sau"
               disabled={month.slice(0, 7) >= horizon.slice(0, 7)}
               onClick={() => move(1)}
             >
-              →
+              <Icon name="arrow" size={19} />
             </button>
           </div>
           <div className="calendar-months">
@@ -162,11 +168,7 @@ export function StayCalendar({
               return (
                 <table key={iso(date)}>
                   <caption>
-                    {new Intl.DateTimeFormat("vi-VN", {
-                      month: "long",
-                      year: "numeric",
-                      timeZone: "UTC",
-                    }).format(date)}
+                    Tháng {date.getUTCMonth() + 1} {date.getUTCFullYear()}
                   </caption>
                   <thead>
                     <tr>
@@ -205,15 +207,20 @@ export function StayCalendar({
                               <td
                                 key={day}
                                 className={
-                                  start && end && value > start && value < end
-                                    ? "in-range"
-                                    : ""
+                                  start && end && value >= start && value <= end
+                                    ? value === start
+                                      ? "calendar-range-start"
+                                      : value === end
+                                        ? "calendar-range-end"
+                                        : "in-range"
+                                    : undefined
                                 }
                               >
                                 <button
                                   type="button"
                                   disabled={unavailable}
                                   aria-label={`${choosingEnd ? "Trả" : "Nhận"} phòng ${value}`}
+                                  aria-current={value === today ? "date" : undefined}
                                   aria-pressed={
                                     value === start || value === end
                                   }
@@ -240,10 +247,7 @@ export function StayCalendar({
               );
             })}
           </div>
-          <p className="calendar-note">
-            Chọn ngày để tìm phòng; giá và phòng trống sẽ được kiểm tra khi tìm
-            kiếm.
-          </p>
+          <p className="calendar-note">Giá và phòng trống sẽ được kiểm tra khi tìm kiếm.</p>
         </section>
       )}
     </div>

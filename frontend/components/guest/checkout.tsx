@@ -3,7 +3,7 @@ import { catalogLabel } from "../../lib/shared/catalog-label";
 import { createBooking } from "../../lib/shared/api/booking";
 import type { CheckoutCatalog as Catalog } from "../../types/shared/catalog";
 import { BookingSteps, displayDate } from "../shared/trip-ui";
-import { useState, useRef } from "react";
+import { useState, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "../shared/auth-provider";
@@ -13,15 +13,35 @@ import { intent, resolved } from "../../lib/shared/idempotency";
 import { type Booking, money } from "../../types/shared/booking";
 import { ErrorBox, useApiData } from "../shared/app-ui";
 import { dateInVietnam } from "../shared/search-form";
+import { useInlineValidation } from "../shared/inline-validation";
+
+type PromotionQuote = {
+  code: string;
+  originalPrice: number;
+  discountAmount: number;
+  totalPrice: number;
+};
 
 export function Checkout({ params }: { params: Record<string, string> }) {
   const { api } = useApiClient();
   const { user } = useAuth();
   const router = useRouter();
-  const [busy, setBusy] = useState(false),
+  const [openingBooking, startOpeningBooking] = useTransition();
+  const [creating, setCreating] = useState(false),
     [error, setError] = useState(""),
     [uncertain, setUncertain] = useState(false);
+  const [promoInput, setPromoInput] = useState("");
+  const [quoting, setQuoting] = useState(false);
+  const [promoQuote, setPromoQuote] = useState<PromotionQuote | null>(null);
+  const [promoError, setPromoError] = useState("");
   const lock = useRef(false);
+  const validation = useInlineValidation({
+    contactName: { required: "Vui lòng nhập tên người liên hệ." },
+    contactEmail: { required: "Vui lòng nhập email xác nhận.", invalid: "Email chưa đúng định dạng. Ví dụ: ban@example.com." },
+    contactPhone: { required: "Vui lòng nhập số điện thoại." },
+    promotionCode: { validate: (value) => value.trim() && !/^[A-Za-z0-9_-]{1,50}$/.test(value.trim()) ? "Mã giảm giá chỉ gồm chữ, số, dấu gạch ngang hoặc gạch dưới." : undefined },
+  });
+  const busy = creating || openingBooking;
   const propertyId = Number(params.propertyId),
     roomTypeId = Number(params.roomTypeId),
     ratePlanId = Number(params.ratePlanId);
@@ -68,12 +88,49 @@ export function Checkout({ params }: { params: Record<string, string> }) {
     room.data.propertyId === propertyId &&
     rate.data.roomTypeId === roomTypeId;
   const catalogLoading = property.loading || room.loading || rate.loading;
+  const estimatedSubtotal =
+    tripValid && rate.data?.referenceNightlyPrice != null
+      ? Math.round(rate.data.referenceNightlyPrice * Math.round(nights) * Number(params.rooms))
+      : null;
+
+  async function checkPromotionCode() {
+    const code = promoInput.trim().toUpperCase();
+    setPromoQuote(null);
+    setPromoError("");
+    if (!code) {
+      setPromoError("Vui lòng nhập mã giảm giá cần kiểm tra.");
+      return;
+    }
+    if (!/^[A-Za-z0-9_-]{1,50}$/.test(code)) {
+      setPromoError("Mã giảm giá chỉ gồm chữ, số, dấu gạch ngang hoặc gạch dưới.");
+      return;
+    }
+    if (estimatedSubtotal == null) {
+      setPromoError("Chưa có giá tham khảo của gói để kiểm tra mã.");
+      return;
+    }
+    setQuoting(true);
+    try {
+      const quote = await api<PromotionQuote>("promotions/quote", {
+        method: "POST",
+        body: JSON.stringify({ code, originalPrice: estimatedSubtotal }),
+      });
+      setPromoQuote(quote);
+    } catch (cause) {
+      setPromoError(
+        cause instanceof Error ? cause.message : "Không thể áp dụng mã giảm giá này.",
+      );
+    } finally {
+      setQuoting(false);
+    }
+  }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!valid || lock.current) return;
-    lock.current = true;
-    setBusy(true);
+    if (!valid || busy || lock.current) return;
     setError("");
+    if (!validation.validate(event.currentTarget)) return;
+    lock.current = true;
+    setCreating(true);
     const form = new FormData(event.currentTarget);
     const promotionCode = String(form.get("promotionCode") || "")
       .trim()
@@ -96,14 +153,15 @@ export function Checkout({ params }: { params: Record<string, string> }) {
     let current: Awaited<ReturnType<typeof intent>> | undefined;
     try {
       current = await intent(namespace, payload);
-      if (current.bookingId) {
-        router.push(`/bookings/${current.bookingId}`);
+      const bookingId = current.bookingId;
+      if (bookingId) {
+        startOpeningBooking(() => router.push(`/bookings/${bookingId}`));
         return;
       }
       setUncertain(true);
       const booking = await createBooking(api, payload, current.key);
       resolved(namespace, current, booking.id);
-      router.replace(`/bookings/${booking.id}`);
+      startOpeningBooking(() => router.replace(`/bookings/${booking.id}`));
     } catch (cause) {
       if (
         current &&
@@ -123,7 +181,7 @@ export function Checkout({ params }: { params: Record<string, string> }) {
       );
     } finally {
       lock.current = false;
-      setBusy(false);
+      setCreating(false);
     }
   }
   return (
@@ -168,23 +226,24 @@ export function Checkout({ params }: { params: Record<string, string> }) {
               }}
             />
           )}
-          <form className="app-form" onSubmit={submit}>
+          <form {...validation.formProps} className="app-form" onSubmit={submit}>
             <fieldset disabled={busy}>
               <label>
                 Họ và tên người liên hệ
                 <input
-                  name="contactName"
+                  {...validation.field("contactName")}
                   readOnly={uncertain}
                   defaultValue={user?.fullName}
                   required
                   maxLength={150}
                   autoComplete="name"
                 />
+                {validation.error("contactName")}
               </label>
               <label>
                 Email xác nhận
                 <input
-                  name="contactEmail"
+                  {...validation.field("contactEmail")}
                   readOnly={uncertain}
                   type="email"
                   defaultValue={user?.email}
@@ -192,30 +251,73 @@ export function Checkout({ params }: { params: Record<string, string> }) {
                   maxLength={255}
                   autoComplete="email"
                 />
+                {validation.error("contactEmail")}
               </label>
               <label>
                 Số điện thoại
                 <input
-                  name="contactPhone"
+                  {...validation.field("contactPhone")}
                   readOnly={uncertain}
                   type="tel"
                   required
                   maxLength={30}
                   autoComplete="tel"
                 />
+                {validation.error("contactPhone")}
               </label>
               <label>
                 Mã giảm giá (không bắt buộc)
-                <input
-                  name="promotionCode"
-                  readOnly={uncertain}
-                  maxLength={50}
-                  autoComplete="off"
-                  pattern={"[A-Za-z0-9_\\-]{1,50}"}
-                  placeholder="Nhập mã của bạn"
-                />
-                <small>
-                  Mã được kiểm tra khi tạo đơn. Số tiền giảm và tổng tiền chính
+                <div style={{ display: "flex", gap: 8, alignItems: "stretch" }}>
+                  <input
+                    {...validation.field("promotionCode", "checkout-promotion-hint")}
+                    value={promoInput}
+                    onChange={(e) => {
+                      setPromoInput(e.target.value);
+                      if (promoQuote) setPromoQuote(null);
+                      if (promoError) setPromoError("");
+                    }}
+                    readOnly={uncertain}
+                    maxLength={50}
+                    autoComplete="off"
+                    placeholder="Nhập mã của bạn"
+                    style={{ flex: 1, minWidth: 0 }}
+                  />
+                  <button
+                    type="button"
+                    className="outline-button"
+                    disabled={busy || quoting || uncertain || estimatedSubtotal == null || !promoInput.trim()}
+                    onClick={checkPromotionCode}
+                    style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+                  >
+                    {quoting ? "Đang kiểm tra…" : "Kiểm tra mã"}
+                  </button>
+                </div>
+                {validation.error("promotionCode")}
+                {promoError && (
+                  <small role="alert" style={{ color: "#b91c1c", fontWeight: 500 }}>
+                    {promoError}
+                  </small>
+                )}
+                {promoQuote && (
+                  <small
+                    role="status"
+                    style={{
+                      display: "block",
+                      marginTop: 6,
+                      padding: "8px 10px",
+                      borderRadius: 8,
+                      background: "#ecfdf5",
+                      border: "1px solid #a7f3d0",
+                      color: "#065f46",
+                    }}
+                  >
+                    Mã <strong>{promoQuote.code}</strong> hợp lệ: giảm tham khảo{" "}
+                    <strong>{money(promoQuote.discountAmount)}</strong> (còn khoảng{" "}
+                    <strong>{money(promoQuote.totalPrice)}</strong>). Giá cuối được chốt khi tạo đơn.
+                  </small>
+                )}
+                <small id="checkout-promotion-hint">
+                  Mã được kiểm tra lại trên máy chủ khi tạo đơn. Số tiền giảm và tổng tiền chính
                   thức sẽ hiển thị trước bước thanh toán.
                 </small>
               </label>
@@ -226,8 +328,10 @@ export function Checkout({ params }: { params: Record<string, string> }) {
                 ? "Thông tin đang được giữ nguyên để thử lại cùng yêu cầu, tránh tạo trùng đơn."
                 : "Bấm tạo đơn sẽ giữ phòng có thời hạn. Bạn xem tổng tiền chính thức trước khi thanh toán."}
             </p>
-            <button className="blue-button" disabled={busy || !valid}>
-              {busy
+            <button className="blue-button" disabled={busy || !valid} aria-busy={busy}>
+              {openingBooking
+                ? "Đang mở đơn…"
+                : creating
                 ? "Đang tạo đơn…"
                 : uncertain
                   ? "Thử lại cùng yêu cầu"

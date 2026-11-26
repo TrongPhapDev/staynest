@@ -18,35 +18,24 @@ export default async function Home({
   return (
     <>
       <Header />
-      <main id="noi-dung-chinh">
-        <section className="hero">
+      <main id="noi-dung-chinh" className="guest-home">
+        <section className="hero" aria-labelledby="home-title">
           <div className="hero-shade" />
           <div className="hero-copy">
-            <h1>
+            <h1 id="home-title">
               Tìm chỗ nghỉ cho
               <br className="mobile-break" /> chuyến đi của bạn.
             </h1>
           </div>
         </section>
         <div className="search-wrap container">
-          <SearchForm key={selectedCity} defaults={{ city: selectedCity }} />
+          <SearchForm key={selectedCity} defaults={{ city: selectedCity }} stickyOnScroll />
         </div>
-        <section className="destinations container" id="diem-den">
+        <section className="destinations container" id="diem-den" aria-labelledby="home-destinations-title">
           <div className="section-heading">
-            <div>
-              <span className="eyebrow">CHỌN MỘT ĐIỂM ĐẾN</span>
-              <h2>Việt Nam, đi đâu cũng đẹp</h2>
-              <p>
-                Một chuyến đi mới, một câu chuyện mới. Bạn muốn bắt đầu từ đâu?
-              </p>
-            </div>
-
+            <h2 id="home-destinations-title">Điểm đến tại Việt Nam</h2>
           </div>
           <DestinationCarousel items={destinations} />
-          <p className="photo-note">
-            Ảnh điểm đến mang tính minh họa.{" "}
-            <Link href="/image-credits">Nguồn ảnh &amp; giấy phép</Link>
-          </p>
         </section>
         <HomeStays />
         <section className="discovery container">

@@ -5,10 +5,23 @@ import { useApiClient } from "./auth-provider";
 import { PortalApiError as ApiError } from "../../lib/shared/session-client";
 import { useAuth } from "./auth-provider";
 import type { Reviews, ReviewItem } from "../../types/shared/experience";
+import { useInlineValidation } from "./inline-validation";
 
-export function PropertyReviews({ propertyId, management = false }: { propertyId: string; management?: boolean }) {
+export function PropertyReviews({
+  propertyId,
+  propertyName,
+  management = false,
+}: {
+  propertyId: string;
+  propertyName?: string;
+  management?: boolean;
+}) {
   const { api } = useApiClient();
   const { user } = useAuth();
+  const validation = useInlineValidation({
+    booking: { required: "Vui lòng chọn lượt lưu trú." },
+    comment: { required: "Vui lòng nhập nhận xét của bạn." },
+  });
   const [data, setData] = useState<Reviews | null>(null),
     [error, setError] = useState("");
   const [page, setPage] = useState(0),
@@ -67,8 +80,9 @@ export function PropertyReviews({ propertyId, management = false }: { propertyId
       live = false;
     };
   }, [user, propertyId, revision]);
-  async function submit(e: React.FormEvent) {
+  async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (saving || !validation.validate(e.currentTarget)) return;
     setSaving(true);
     setNotice("");
     try {
@@ -97,78 +111,56 @@ export function PropertyReviews({ propertyId, management = false }: { propertyId
       tabIndex={-1}
       aria-busy={loading}
     >
-      <div className="section-heading">
-        <div>
-          {!management && <span className="eyebrow">TRẢI NGHIỆM SAU CHUYẾN ĐI</span>}
-          <h2>{management ? "Điểm tổng hợp và nhận xét" : "Đánh giá từ khách đã lưu trú"}</h2>
-          <p>Mỗi đánh giá gắn với một lượt lưu trú đã hoàn tất tại StayNest.</p>
+      <div className="staynest-reviews-top-bar">
+        <div className="staynest-reviews-title-wrap">
+          <h2>Bài đánh giá {propertyName || "chỗ nghỉ"} từ khách thật <span className="info-circle">ⓘ</span></h2>
+        </div>
+        <div className="staynest-reviews-source-brand">
+          <span>Đánh giá từ khách hàng đã xác thực trên <strong>StayNest</strong></span>
         </div>
       </div>
+
       {data && (
-        <div className="review-summary">
-          <div className="review-overall">
-            <strong>
-              {data.average == null
-                ? "—"
-                : data.average.toLocaleString("vi-VN")}
+        <div className="staynest-review-summary-card">
+          {/* LEFT: HERO SCORE */}
+          <div className="staynest-review-hero-left">
+            <span className="staynest-hero-source-lbl">Điểm số qua StayNest</span>
+            <div className="staynest-hero-score-row">
+              <span className="staynest-hero-big-num">
+                {data.average != null
+                  ? (data.average * 2).toFixed(1).replace(".", ",")
+                  : "—"}
+              </span>
+              <span className="staynest-hero-scale">/10</span>
+            </div>
+            <strong className="staynest-hero-verdict">
+              {data.average == null ? "Chưa có điểm đánh giá" : data.average * 2 >= 8.5
+                ? "Tuyệt vời"
+                : data.average * 2 >= 8
+                  ? "Rất tốt"
+                  : "Hài lòng"}{" "}
+              <span className="info-circle">ⓘ</span>
             </strong>
-            <span>/ 5</span>
-            <p>{data.count ? `${data.count} đánh giá` : "Chưa có đánh giá"}</p>
+            <span className="staynest-hero-count-link">
+              <span className="check-mark">✔</span> Dựa trên {data.count} bài đánh giá
+            </span>
           </div>
-          <div className="review-distribution">
-            {[5, 4, 3, 2, 1].map((n) => (
-              <button
-                key={n}
-                type="button"
-                onClick={() => {
-                  setRating(String(n));
-                  setPage(0);
-                }}
-                aria-pressed={rating === String(n)}
-                aria-label={`Lọc đánh giá ${n} sao`}
-              >
-                <span>{n} ★</span>
-                <meter
-                  min={0}
-                  max={Math.max(1, data.count)}
-                  value={data.distribution[n] || 0}
-                />
-                <span>{data.distribution[n] || 0}</span>
-              </button>
-            ))}
-          </div>
-          {!management && <div className="review-promise">
-            <strong>Góc nhìn từ chuyến đi thật</strong>
-            <p>
-              Chỉ khách đã hoàn tất lưu trú mới có thể viết đánh giá. Bạn có thể
-              đọc phản hồi từ chủ cơ sở ngay dưới nhận xét.
-            </p>
-          </div>}
+
         </div>
       )}
-      <div className="review-toolbar">
-        <label>
-          Điểm đánh giá
-          <select
-            aria-label="Điểm đánh giá"
-            value={rating}
-            onChange={(e) => {
-              setRating(e.target.value);
-              setPage(0);
-            }}
-          >
+
+      {/* SORT ROW */}
+      <div className="staynest-review-sort-container">
+        <label className="staynest-review-sort-box">
+          <span>Điểm đánh giá</span>
+          <select aria-label="Điểm đánh giá" value={rating} onChange={(event) => { setRating(event.target.value); setPage(0); }}>
             <option value="">Tất cả điểm</option>
-            {[5, 4, 3, 2, 1].map((n) => (
-              <option key={n} value={n}>
-                {n} sao
-              </option>
-            ))}
+            {[5, 4, 3, 2, 1].map((score) => <option key={score} value={score}>{score * 2}/10</option>)}
           </select>
         </label>
-        <label>
-          Sắp xếp
+        <label className="staynest-review-sort-box">
+          <span>Sắp xếp theo</span>
           <select
-            aria-label="Sắp xếp đánh giá"
             value={sort}
             onChange={(e) => {
               setSort(e.target.value);
@@ -229,32 +221,48 @@ export function PropertyReviews({ propertyId, management = false }: { propertyId
             </div>
           )}
           {data.reviews.meta.totalPages > 1 && (
-            <div className="pagination">
-              <button
-                disabled={page === 0}
-                onClick={() => setPage((v) => v - 1)}
-              >
-                Trang trước
-              </button>
-              <span>
-                {page + 1}/{data.reviews.meta.totalPages}
-              </span>
-              <button
-                disabled={page + 1 >= data.reviews.meta.totalPages}
-                onClick={() => setPage((v) => v + 1)}
-              >
-                Trang sau
-              </button>
+            <div className="staynest-reviews-pagination-wrap">
+              <nav className="staynest-pagination-bar" aria-label="Phân trang nhận xét">
+                <button
+                  type="button"
+                  className="staynest-page-nav-arrow"
+                  disabled={page === 0}
+                  onClick={() => setPage((v) => Math.max(0, v - 1))}
+                  aria-label="Trang trước"
+                >
+                  ‹
+                </button>
+                {Array.from({ length: Math.min(5, data.reviews.meta.totalPages) }, (_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    className={`staynest-page-num-circle ${page === i ? "active" : ""}`}
+                    onClick={() => setPage(i)}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="staynest-page-nav-arrow"
+                  disabled={page + 1 >= data.reviews.meta.totalPages}
+                  onClick={() => setPage((v) => v + 1)}
+                  aria-label="Trang sau"
+                >
+                  ›
+                </button>
+              </nav>
             </div>
           )}
         </>
       )}
       {user && eligible.length > 0 && (
-        <form className="review-form" onSubmit={submit}>
+        <form {...validation.formProps} className="review-form" onSubmit={submit}>
           <h3>Chia sẻ trải nghiệm của bạn</h3>
           <label>
             Lượt lưu trú
             <select
+              {...validation.field("booking")}
               value={booking}
               onChange={(e) => setBooking(e.target.value)}
               required
@@ -265,6 +273,7 @@ export function PropertyReviews({ propertyId, management = false }: { propertyId
                 </option>
               ))}
             </select>
+            {validation.error("booking")}
           </label>
           <label>
             Điểm của bạn
@@ -279,12 +288,14 @@ export function PropertyReviews({ propertyId, management = false }: { propertyId
           <label>
             Nhận xét
             <textarea
+              {...validation.field("comment")}
               required
               maxLength={2000}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               rows={4}
             />
+            {validation.error("comment")}
           </label>
           <small>{comment.length}/2000 ký tự</small>
           <button disabled={saving} className="blue-button">
@@ -318,13 +329,15 @@ function ReviewCard({
   onSaved: () => void;
 }) {
   const { api } = useApiClient();
+  const validation = useInlineValidation({ response: { required: "Vui lòng nhập phản hồi." } });
   const [editing, setEditing] = useState(false),
     [text, setText] = useState(r.ownerResponse || ""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const [conflict, setConflict] = useState(false);
-  async function save(e: React.FormEvent) {
+  async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (busy || refreshing || !validation.validate(e.currentTarget)) return;
     setBusy(true);
     setError("");
     setConflict(false);
@@ -342,25 +355,42 @@ function ReviewCard({
       setBusy(false);
     }
   }
+  const score10 = (r.rating * 2).toFixed(1).replace(".", ",");
+  const scoreWord =
+    r.rating * 2 >= 9
+      ? "Trên cả tuyệt vời"
+      : r.rating * 2 >= 8.5
+        ? "Tuyệt vời"
+        : r.rating * 2 >= 8
+          ? "Rất tốt"
+          : "Hài lòng";
+
   return (
-    <article className="review-card">
-      <aside>
-        <strong>{r.rating.toFixed(1)} / 5</strong>
-        <h3>{r.author}</h3>
-        <small>✓ Đã hoàn tất lưu trú</small>
-        <p>
-          {r.checkIn} → {r.checkOut}
-        </p>
+    <article className="staynest-review-card">
+      <aside className="staynest-review-author-col">
+        <div className="staynest-review-score-bubble">
+          <strong>{score10}</strong> <span>{scoreWord}</span>
+        </div>
+        <h3 className="staynest-review-author-name">{r.author}</h3>
+        <span className="staynest-review-verified-badge">✓ Lưu trú đã xác thực</span>
+        <small className="staynest-review-stayed">Đã hoàn tất lưu trú</small>
+        {r.checkIn && r.checkOut && (
+          <p className="staynest-review-dates">
+            Thời gian: {r.checkIn} → {r.checkOut}
+          </p>
+        )}
       </aside>
-      <div>
-        <blockquote>{r.comment}</blockquote>
-        <small>
-          Đánh giá ngày {new Date(r.createdAt).toLocaleDateString("vi-VN")}
+      <div className="staynest-review-bubble">
+        <blockquote className="staynest-review-quote">“{r.comment}”</blockquote>
+        <small className="staynest-review-date">
+          Đã nhận xét vào ngày {new Date(r.createdAt).toLocaleDateString("vi-VN")}
         </small>
         {r.ownerResponse && (
-          <div className="owner-response">
-            <strong>Phản hồi từ chủ cơ sở</strong>
-            <p>{r.ownerResponse}</p>
+          <div className="staynest-owner-response-card">
+            <div className="staynest-owner-response-header">
+              <strong>Phản hồi của chủ cơ sở:</strong>
+            </div>
+            <p className="staynest-owner-response-text">{r.ownerResponse}</p>
           </div>
         )}
         {owner && (
@@ -373,16 +403,18 @@ function ReviewCard({
           </button>
         )}
         {editing && (
-          <form onSubmit={save}>
+          <form {...validation.formProps} onSubmit={save}>
             <label>
               Phản hồi
               <textarea
+                {...validation.field("response")}
                 required
                 maxLength={2000}
                 rows={3}
                 value={text}
                 onChange={(e) => setText(e.target.value)}
               />
+              {validation.error("response")}
             </label>
             <button disabled={busy || refreshing} className="blue-button">
               {busy ? "Đang lưu…" : "Lưu phản hồi"}

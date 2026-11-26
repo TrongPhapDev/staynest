@@ -84,7 +84,7 @@ p {
   background: white;
   border-bottom: 1px solid #edf0f5;
   position: relative;
-  z-index: 5;
+  z-index: 1100;
 }
 
 .brand {
@@ -486,6 +486,20 @@ p {
   margin-top: 10px;
 }
 
+.input-error {
+  display: block;
+  margin-top: 4px;
+  color: #b42336;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+:is(input, select, textarea)[aria-invalid="true"],
+.app-form :is(input, select, textarea)[aria-invalid="true"] {
+  border-color: #b42336;
+}
+
 .destinations {
   margin-top: 97px;
 }
@@ -560,6 +574,11 @@ p {
   scroll-snap-align: start;
 }
 
+.search-wrap.search-wrap-docked,
+.search-wrap:has(.home-search-docked) {
+  z-index: 999;
+}
+
 .carousel-nav-btn {
   position: absolute;
   top: 40%;
@@ -574,7 +593,7 @@ p {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  z-index: 10;
+  z-index: 5;
   color: #2468e5;
   transition: all 0.2s ease;
 }
@@ -2510,6 +2529,12 @@ td small {
   font-size: 12px;
   margin: 18px 0;
   color: #8a672b;
+  font-weight: 500;
+}
+.expiry-box--expired {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
 }
 
 .cancel-form {
@@ -3382,9 +3407,9 @@ html:has(.detail-dialog[open]) {
 }
 
 /* ==========================================================
-   AGODA-STYLE DESTINATION TOP 10 & LOADING MODAL
+   DESTINATION TOP 10 & LOADING MODAL
    ========================================================== */
-.agoda-loading-backdrop {
+.stay-loading-backdrop {
   position: fixed;
   inset: 0;
   background: rgba(18, 34, 63, 0.45);
@@ -3393,15 +3418,15 @@ html:has(.detail-dialog[open]) {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: agodaFadeIn 0.2s ease-out;
+  animation: stayFadeIn 0.2s ease-out;
 }
 
-@keyframes agodaFadeIn {
+@keyframes stayFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-.agoda-loading-modal {
+.stay-loading-modal {
   background: #ffffff;
   border-radius: 20px;
   padding: 36px 40px;
@@ -3412,48 +3437,48 @@ html:has(.detail-dialog[open]) {
   display: flex;
   flex-direction: column;
   align-items: center;
-  animation: agodaScaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: stayScaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@keyframes agodaScaleUp {
+@keyframes stayScaleUp {
   from { transform: scale(0.92); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
 
-.agoda-loading-icon {
+.stay-loading-icon {
   margin-bottom: 12px;
-  animation: agodaBounce 1.5s ease-in-out infinite;
+  animation: stayBounce 1.5s ease-in-out infinite;
 }
 
-@keyframes agodaBounce {
+@keyframes stayBounce {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
 }
 
-.agoda-loading-modal h3 {
+.stay-loading-modal h3 {
   font-size: 21px;
   font-weight: 700;
   color: #1e293b;
   margin-bottom: 8px;
 }
 
-.agoda-loading-modal p {
+.stay-loading-modal p {
   font-size: 13px;
   color: #64748b;
   line-height: 1.6;
   margin-bottom: 20px;
 }
 
-.agoda-loading-spinner {
+.stay-loading-spinner {
   width: 28px;
   height: 28px;
   border: 3px solid #e2e8f0;
   border-top-color: #2468e5;
   border-radius: 50%;
-  animation: agodaSpin 0.75s linear infinite;
+  animation: staySpin 0.75s linear infinite;
 }
 
-@keyframes agodaSpin {
+@keyframes staySpin {
   to { transform: rotate(360deg); }
 }
 
@@ -3618,46 +3643,87 @@ html:has(.detail-dialog[open]) {
   box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
 }
 
-/* GALLERY CỘT TRÁI */
+/* GALLERY CỘT TRÁI -  */
 .dest-stay-gallery {
   position: relative;
-  background: #f1f5f9;
-  height: 100%;
-  min-height: 190px;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  padding: 8px;
+  gap: 6px;
+  box-sizing: border-box;
 }
 
-.dest-stay-main-img {
+.dest-stay-main-photo {
+  width: 100%;
+  height: 145px;
+  overflow: hidden;
+  border-radius: 6px;
+  cursor: pointer;
+  position: relative;
+  background: #e2e8f0;
+}
+
+.dest-stay-main-photo .stay-image,
+.dest-stay-main-photo img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
 }
 
-.dest-badge-promo {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  background: #e11d48;
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 4px 8px;
-  border-radius: 6px;
-  box-shadow: 0 2px 6px rgba(225, 29, 72, 0.3);
+.dest-stay-main-photo:hover img {
+  transform: scale(1.02);
+  transition: transform 0.2s ease-in-out;
 }
 
-.dest-gallery-more {
+.dest-gallery-thumbs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  height: 48px;
+}
+
+.dest-thumb-item {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  cursor: pointer;
+  background: #e2e8f0;
+}
+
+.dest-thumb-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dest-thumb-item:hover img {
+  opacity: 0.9;
+}
+
+.dest-thumb-last {
+  position: relative;
+}
+
+.dest-gallery-more-overlay {
   position: absolute;
-  bottom: 10px;
-  right: 10px;
-  background: rgba(15, 23, 42, 0.7);
+  inset: 0;
+  background: rgba(0, 0, 0, 0.65);
   color: #ffffff;
-  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   font-size: 11px;
   font-weight: 600;
-  padding: 4px 10px;
-  border-radius: 20px;
-  backdrop-filter: blur(4px);
+  cursor: pointer;
+  letter-spacing: 0.2px;
+  transition: background 0.2s ease;
+}
+
+.dest-thumb-last:hover .dest-gallery-more-overlay {
+  background: rgba(0, 0, 0, 0.78);
 }
 
 /* DETAILS CỘT GIỮA */
@@ -3669,38 +3735,64 @@ html:has(.detail-dialog[open]) {
 }
 
 .dest-stay-header {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .dest-stay-header h3 {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 700;
   color: #0f172a;
-  line-height: 1.4;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.dest-stay-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 
 .dest-stars {
-  color: #eab308;
+  color: #f59e0b;
   font-size: 13px;
-  letter-spacing: 1px;
+  letter-spacing: 1.5px;
+  line-height: 1;
 }
 
-.dest-stay-location {
-  display: flex;
+.dest-location-link {
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 3px;
   font-size: 12px;
-  color: #64748b;
-  margin-bottom: 12px;
+  cursor: pointer;
+  line-height: 1.3;
 }
 
-.dest-view-map {
-  color: #2468e5;
-  font-weight: 600;
-  cursor: pointer;
+.dest-pin-icon {
+  color: #2563eb;
+  flex-shrink: 0;
+}
+
+.dest-addr-text {
+  color: #2563eb;
+  font-weight: 500;
+}
+
+.dest-location-link:hover .dest-addr-text,
+.dest-location-link:hover .dest-view-map-text {
+  text-decoration: underline;
+}
+
+.dest-separator {
+  color: #64748b;
+  margin: 0 1px;
+}
+
+.dest-view-map-text {
+  color: #2563eb;
+  font-weight: 500;
 }
 
 .dest-stay-amenities {
@@ -3823,7 +3915,13 @@ html:has(.detail-dialog[open]) {
     grid-template-columns: 1fr;
   }
   .dest-stay-gallery {
+    height: auto;
+  }
+  .dest-stay-main-photo {
     height: 180px;
+  }
+  .dest-gallery-thumbs {
+    height: 52px;
   }
   .dest-stay-action-col {
     text-align: left;
@@ -3833,8 +3931,8 @@ html:has(.detail-dialog[open]) {
   }
 }
 
-/* Destination Hero (Agoda Style) */
-.dest-hero-agoda {
+/* Destination hero */
+.dest-hero-panel {
   min-height: 380px;
   display: flex;
   align-items: center;
@@ -3844,7 +3942,7 @@ html:has(.detail-dialog[open]) {
   background-size: cover;
 }
 
-.dest-hero-agoda:before {
+.dest-hero-panel:before {
   content: "";
   position: absolute;
   inset: 0;
@@ -3902,30 +4000,30 @@ html:has(.detail-dialog[open]) {
   .dest-hero-subtitle {
     font-size: 13px;
   }
-  .dest-hero-agoda {
+  .dest-hero-panel {
     padding: 24px 0 80px;
     min-height: 300px;
   }
 }
 
 /* ========================================================
-   AGODA SEARCH BAR (IMAGE 2 HERO & IMAGE 3 STICKY HEADER)
+   SEARCH BAR (IMAGE 2 HERO & IMAGE 3 STICKY HEADER)
    ======================================================== */
-.agoda-hero-search-wrapper {
+.stay-hero-search-wrapper {
   position: relative;
   width: min(1080px, 100% - 32px);
   margin: 32px auto 0;
   z-index: 30;
 }
 
-.agoda-bar-hero {
+.stay-bar-hero {
   background: #ffffff;
   border-radius: 8px;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.25);
   border: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-.agoda-search-form-inner {
+.stay-search-form-inner {
   display: flex;
   align-items: stretch;
   height: 56px;
@@ -3933,7 +4031,7 @@ html:has(.detail-dialog[open]) {
   position: relative;
 }
 
-.agoda-col {
+.stay-col {
   position: relative;
   display: flex;
   align-items: center;
@@ -3943,19 +4041,19 @@ html:has(.detail-dialog[open]) {
   user-select: none;
 }
 
-.agoda-icon {
+.stay-icon {
   color: #64748b;
   flex-shrink: 0;
 }
 
 /* Cột 1: Điểm đến */
-.agoda-dest-col {
+.stay-dest-col {
   flex: 1.4;
   cursor: text;
   border-radius: 8px 0 0 8px;
 }
 
-.agoda-dest-input {
+.stay-dest-input {
   width: 100%;
   border: none;
   outline: none;
@@ -3965,13 +4063,23 @@ html:has(.detail-dialog[open]) {
   background: transparent;
 }
 
-.agoda-dest-input::placeholder {
+.stay-dest-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.stay-dest-control .input-error {
+  font-size: 11px;
+  margin-top: 1px;
+}
+
+.stay-dest-input::placeholder {
   color: #94a3b8;
   font-weight: 400;
 }
 
 /* Popover gợi ý điểm đến */
-.agoda-dest-popover {
+.stay-dest-popover {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
@@ -3984,7 +4092,7 @@ html:has(.detail-dialog[open]) {
   padding: 10px 0;
 }
 
-.agoda-dest-popover-title {
+.stay-dest-popover-title {
   font-size: 11px;
   font-weight: 700;
   color: #64748b;
@@ -3994,13 +4102,13 @@ html:has(.detail-dialog[open]) {
   border-bottom: 1px solid #f1f5f9;
 }
 
-.agoda-dest-popover ul {
+.stay-dest-popover ul {
   list-style: none;
   margin: 0;
   padding: 4px 0;
 }
 
-.agoda-dest-popover li {
+.stay-dest-popover li {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -4009,31 +4117,31 @@ html:has(.detail-dialog[open]) {
   transition: background 0.15s;
 }
 
-.agoda-dest-popover li:hover {
+.stay-dest-popover li:hover {
   background: #f1f5f9;
 }
 
-.agoda-dest-popover li strong {
+.stay-dest-popover li strong {
   display: block;
   font-size: 13px;
   color: #0f172a;
 }
 
-.agoda-dest-popover li small {
+.stay-dest-popover li small {
   display: block;
   font-size: 11px;
   color: #64748b;
 }
 
 /* Cột 2: Ngày */
-.agoda-date-col {
+.stay-date-col {
   flex: 1.5;
   border-left: 1px solid #e2e8f0;
   border-right: 1px solid #e2e8f0;
   padding: 0 14px;
 }
 
-.agoda-date-sub {
+.stay-date-sub {
   flex: 1;
   display: flex;
   align-items: center;
@@ -4041,14 +4149,14 @@ html:has(.detail-dialog[open]) {
   min-width: 0;
 }
 
-.agoda-date-separator {
+.stay-date-separator {
   width: 1px;
   height: 32px;
   background: #e2e8f0;
   margin: 0 8px;
 }
 
-.agoda-date-title {
+.stay-date-title {
   font-size: 14px;
   font-weight: 600;
   color: #1e293b;
@@ -4058,36 +4166,36 @@ html:has(.detail-dialog[open]) {
 }
 
 /* Cột 3: Khách & Phòng */
-.agoda-guest-col {
+.stay-guest-col {
   flex: 1.2;
   justify-content: space-between;
   padding: 0 16px;
 }
 
-.agoda-guest-text {
+.stay-guest-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.agoda-guest-summary {
+.stay-guest-summary {
   font-size: 14px;
   font-weight: 600;
   color: #1e293b;
   white-space: nowrap;
 }
 
-.agoda-rooms-summary {
+.stay-rooms-summary {
   font-size: 12px;
   color: #64748b;
 }
 
-.agoda-chevron {
+.stay-chevron {
   color: #64748b;
 }
 
 /* Cột 4: Nút TÌM */
-.agoda-search-btn {
+.stay-search-btn {
   width: 130px;
   background: #2468e5;
   color: #ffffff;
@@ -4101,26 +4209,26 @@ html:has(.detail-dialog[open]) {
   flex-shrink: 0;
 }
 
-.agoda-search-btn:hover {
+.stay-search-btn:hover {
   background: #1b56c4;
 }
 
 /* ========================================================
    STICKY BAR CONTAINER MATCHING IMAGE 3
    ======================================================== */
-.agoda-sticky-header {
+.stay-sticky-header {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   z-index: 1000;
-  background: #182b46; /* Nền xanh tím than đậm như Agoda ở ảnh 3 */
+  background: #182b46;
   padding: 10px 0;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
-  animation: agodaSlideDown 0.25s ease-out;
+  animation: staySlideDown 0.25s ease-out;
 }
 
-@keyframes agodaSlideDown {
+@keyframes staySlideDown {
   from {
     transform: translateY(-100%);
   }
@@ -4129,40 +4237,40 @@ html:has(.detail-dialog[open]) {
   }
 }
 
-.agoda-sticky-inner {
+.stay-sticky-inner {
   width: min(1128px, 100% - 32px);
   margin: 0 auto;
 }
 
-.agoda-bar-sticky {
+.stay-bar-sticky {
   background: transparent;
 }
 
-.agoda-bar-sticky .agoda-search-form-inner {
+.stay-bar-sticky .stay-search-form-inner {
   height: 48px;
   gap: 8px;
 }
 
-.agoda-bar-sticky .agoda-col {
+.stay-bar-sticky .stay-col {
   background: #ffffff;
   border-radius: 6px;
   border: none;
 }
 
-.agoda-bar-sticky .agoda-dest-col {
+.stay-bar-sticky .stay-dest-col {
   border-radius: 6px;
 }
 
-.agoda-bar-sticky .agoda-date-col {
+.stay-bar-sticky .stay-date-col {
   border: none;
   border-radius: 6px;
 }
 
-.agoda-bar-sticky .agoda-guest-col {
+.stay-bar-sticky .stay-guest-col {
   border-radius: 6px;
 }
 
-.agoda-bar-sticky .agoda-search-btn {
+.stay-bar-sticky .stay-search-btn {
   border-radius: 6px;
   height: 100%;
   width: 120px;
@@ -4170,9 +4278,9 @@ html:has(.detail-dialog[open]) {
 }
 
 /* ========================================================
-   AGODA 2-MONTH CALENDAR POPOVER
+   2-MONTH CALENDAR POPOVER
    ======================================================== */
-.agoda-calendar-popover {
+.stay-calendar-popover {
   position: absolute;
   top: calc(100% + 8px);
   left: -40px;
@@ -4186,14 +4294,14 @@ html:has(.detail-dialog[open]) {
   cursor: default;
 }
 
-.agoda-cal-heading h4 {
+.stay-cal-heading h4 {
   font-size: 14px;
   font-weight: 700;
   color: #1e293b;
   margin: 0 0 8px;
 }
 
-.agoda-cal-status-box {
+.stay-cal-status-box {
   background: #fff9e6; /* Màu vàng cam nhạt như ảnh 2 */
   border: 1px solid #fef08a;
   padding: 8px 12px;
@@ -4204,14 +4312,14 @@ html:has(.detail-dialog[open]) {
   margin-bottom: 12px;
 }
 
-.agoda-cal-nav {
+.stay-cal-nav {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 10px;
 }
 
-.agoda-cal-nav-btn {
+.stay-cal-nav-btn {
   background: transparent;
   border: 1px solid #e2e8f0;
   border-radius: 4px;
@@ -4227,22 +4335,22 @@ html:has(.detail-dialog[open]) {
   transition: background 0.15s;
 }
 
-.agoda-cal-nav-btn:hover:not(:disabled) {
+.stay-cal-nav-btn:hover:not(:disabled) {
   background: #f1f5f9;
 }
 
-.agoda-cal-nav-btn:disabled {
+.stay-cal-nav-btn:disabled {
   opacity: 0.3;
   cursor: not-allowed;
 }
 
-.agoda-cal-grid-2col {
+.stay-cal-grid-2col {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 24px;
 }
 
-.agoda-cal-month-title {
+.stay-cal-month-title {
   text-align: center;
   font-size: 13px;
   font-weight: 700;
@@ -4250,25 +4358,25 @@ html:has(.detail-dialog[open]) {
   margin-bottom: 10px;
 }
 
-.agoda-cal-month table {
+.stay-cal-month table {
   width: 100%;
   border-collapse: collapse;
   text-align: center;
 }
 
-.agoda-cal-month th {
+.stay-cal-month th {
   font-size: 11px;
   font-weight: 600;
   color: #64748b;
   padding: 6px 0;
 }
 
-.agoda-cal-month td {
+.stay-cal-month td {
   padding: 3px 0;
   font-size: 13px;
 }
 
-.agoda-cal-month td button {
+.stay-cal-month td button {
   width: 34px;
   height: 34px;
   border: none;
@@ -4285,36 +4393,36 @@ html:has(.detail-dialog[open]) {
   justify-content: center;
 }
 
-.agoda-cal-month td button:hover:not(:disabled) {
+.stay-cal-month td button:hover:not(:disabled) {
   background: #e2e8f0;
 }
 
-.agoda-cal-month td button:disabled {
+.stay-cal-month td button:disabled {
   color: #cbd5e1;
   cursor: not-allowed;
 }
 
-.agoda-cal-month td.start-date button,
-.agoda-cal-month td.end-date button {
+.stay-cal-month td.start-date button,
+.stay-cal-month td.end-date button {
   background: #2468e5 !important;
   color: #ffffff !important;
   font-weight: 700;
 }
 
-.agoda-cal-month td.in-range {
+.stay-cal-month td.in-range {
   background: #eff6ff;
 }
 
-.agoda-cal-month td.in-range button {
+.stay-cal-month td.in-range button {
   border-radius: 0;
   color: #1d4ed8;
   font-weight: 600;
 }
 
 /* ========================================================
-   AGODA GUEST POPOVER
+   GUEST POPOVER
    ======================================================== */
-.agoda-guest-popover {
+.stay-guest-popover {
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
@@ -4328,7 +4436,7 @@ html:has(.detail-dialog[open]) {
   cursor: default;
 }
 
-.agoda-guest-row {
+.stay-guest-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -4336,26 +4444,26 @@ html:has(.detail-dialog[open]) {
   border-bottom: 1px solid #f1f5f9;
 }
 
-.agoda-guest-row strong {
+.stay-guest-row strong {
   display: block;
   font-size: 14px;
   color: #0f172a;
 }
 
-.agoda-guest-row small {
+.stay-guest-row small {
   display: block;
   font-size: 11px;
   color: #64748b;
   margin-top: 2px;
 }
 
-.agoda-stepper {
+.stay-stepper {
   display: flex;
   align-items: center;
   gap: 12px;
 }
 
-.agoda-stepper button {
+.stay-stepper button {
   width: 32px;
   height: 32px;
   border: 1px solid #cbd5e1;
@@ -4371,17 +4479,17 @@ html:has(.detail-dialog[open]) {
   transition: all 0.15s;
 }
 
-.agoda-stepper button:hover:not(:disabled) {
+.stay-stepper button:hover:not(:disabled) {
   background: #eff6ff;
   border-color: #2468e5;
 }
 
-.agoda-stepper button:disabled {
+.stay-stepper button:disabled {
   opacity: 0.35;
   cursor: not-allowed;
 }
 
-.agoda-stepper span {
+.stay-stepper span {
   font-size: 14px;
   font-weight: 700;
   color: #0f172a;
@@ -4389,7 +4497,7 @@ html:has(.detail-dialog[open]) {
   text-align: center;
 }
 
-.agoda-guest-done-btn {
+.stay-guest-done-btn {
   width: 100%;
   margin-top: 14px;
   padding: 10px;
@@ -4403,40 +4511,40 @@ html:has(.detail-dialog[open]) {
 }
 
 @media (max-width: 900px) {
-  .agoda-search-form-inner {
+  .stay-search-form-inner {
     height: auto;
     flex-direction: column;
     gap: 8px;
     padding: 8px;
   }
-  .agoda-col {
+  .stay-col {
     height: 48px;
     border-radius: 6px !important;
     border: 1px solid #e2e8f0 !important;
   }
-  .agoda-date-col {
+  .stay-date-col {
     border-left: 1px solid #e2e8f0 !important;
     border-right: 1px solid #e2e8f0 !important;
   }
-  .agoda-search-btn {
+  .stay-search-btn {
     width: 100%;
     height: 48px;
     border-radius: 6px !important;
   }
-  .agoda-calendar-popover {
+  .stay-calendar-popover {
     left: 0;
     width: 100%;
   }
-  .agoda-cal-grid-2col {
+  .stay-cal-grid-2col {
     grid-template-columns: 1fr;
   }
 }
 
 /* ==========================================================================
-   AGODA-STYLE SEARCH RESULTS PAGE (IMAGES 1 & 2)
+   SEARCH RESULTS PAGE (IMAGES 1 & 2)
    ========================================================================== */
 
-.agoda-search-header-row {
+.stay-search-header-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -4445,14 +4553,14 @@ html:has(.detail-dialog[open]) {
   gap: 12px;
 }
 
-.agoda-search-title {
+.stay-search-title {
   font-size: 22px;
   font-weight: 700;
   color: #111827;
   margin: 0;
 }
 
-.agoda-sort-select-box {
+.stay-sort-select-box {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -4460,7 +4568,7 @@ html:has(.detail-dialog[open]) {
   color: #4b5563;
 }
 
-.agoda-sort-select-box select {
+.stay-sort-select-box select {
   padding: 6px 12px;
   border-radius: 6px;
   border: 1px solid #d1d5db;
@@ -4470,11 +4578,11 @@ html:has(.detail-dialog[open]) {
   font-weight: 500;
 }
 
-.agoda-featured-header {
+.stay-featured-header {
   margin: 6px 0 16px;
 }
 
-.agoda-featured-header span {
+.stay-featured-header span {
   font-size: 14px;
   font-weight: 700;
   color: #dc2626;
@@ -4483,8 +4591,8 @@ html:has(.detail-dialog[open]) {
   gap: 6px;
 }
 
-/* SIDEBAR AGODA MAP & FILTERS */
-.agoda-search-map-card {
+/* SIDEBAR MAP & FILTERS */
+.stay-search-map-card {
   position: relative;
   height: 110px;
   border-radius: 10px;
@@ -4497,12 +4605,25 @@ html:has(.detail-dialog[open]) {
   border: 1px solid #d1d5db;
 }
 
-.agoda-search-map-pin {
-  font-size: 26px;
-  margin-bottom: 30px;
+.ai-image-label {
+  display: none !important;
 }
 
-.agoda-search-map-btn {
+.stay-search-map-pin {
+  font-size: 26px;
+  margin-bottom: 30px;
+  color: #e12d2d;
+  margin-bottom: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stay-search-map-pin-icon {
+  color: #e12d2d;
+}
+
+.stay-search-map-btn {
   position: absolute;
   bottom: 12px;
   padding: 6px 16px;
@@ -4517,16 +4638,16 @@ html:has(.detail-dialog[open]) {
   transition: all 0.15s ease;
 }
 
-.agoda-search-map-btn:hover {
+.stay-search-map-btn:hover {
   background: #f8fafc;
   transform: translateY(-1px);
 }
 
-.agoda-sidebar-block {
+.stay-sidebar-block {
   margin-bottom: 20px;
 }
 
-.agoda-sidebar-label {
+.stay-sidebar-label {
   display: block;
   font-size: 13px;
   font-weight: 700;
@@ -4534,7 +4655,7 @@ html:has(.detail-dialog[open]) {
   margin-bottom: 8px;
 }
 
-.agoda-sidebar-input-box {
+.stay-sidebar-input-box {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -4544,7 +4665,7 @@ html:has(.detail-dialog[open]) {
   border-radius: 6px;
 }
 
-.agoda-sidebar-input-box input {
+.stay-sidebar-input-box input {
   border: 0;
   background: transparent;
   outline: none;
@@ -4553,13 +4674,13 @@ html:has(.detail-dialog[open]) {
   color: #111827;
 }
 
-.agoda-sidebar-checkbox-list {
+.stay-sidebar-checkbox-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
-.agoda-checkbox-item {
+.stay-checkbox-item {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -4568,7 +4689,7 @@ html:has(.detail-dialog[open]) {
   cursor: pointer;
 }
 
-.agoda-checkbox-item input[type="checkbox"] {
+.stay-checkbox-item input[type="checkbox"] {
   width: 16px;
   height: 16px;
   accent-color: #2468e5;
@@ -4576,7 +4697,7 @@ html:has(.detail-dialog[open]) {
 }
 
 /* PROMO BANNER */
-.agoda-search-banner-amber {
+.stay-search-banner-amber {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -4587,11 +4708,24 @@ html:has(.detail-dialog[open]) {
   margin-bottom: 14px;
 }
 
-.agoda-banner-badge {
+.stay-banner-badge {
   font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: #ffedd5;
+  border-radius: 50%;
+  color: #ea580c;
+  flex-shrink: 0;
 }
 
-.agoda-banner-content {
+.stay-banner-badge-icon {
+  color: #ea580c;
+}
+
+.stay-banner-content {
   flex: 1;
   font-size: 13px;
   color: #9a3412;
@@ -4599,12 +4733,12 @@ html:has(.detail-dialog[open]) {
   flex-direction: column;
 }
 
-.agoda-banner-content strong {
+.stay-banner-content strong {
   color: #7c2d12;
   margin-bottom: 2px;
 }
 
-.agoda-banner-btn-amber {
+.stay-banner-btn-amber {
   padding: 8px 14px;
   border-radius: 20px;
   background: #ffffff;
@@ -4616,228 +4750,192 @@ html:has(.detail-dialog[open]) {
   cursor: pointer;
 }
 
-/* HOTEL CARD MATCHING AGODA */
-.agoda-result-card {
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
+/* HOTEL CARD  */
+.stay-result-card {
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
   background: #ffffff;
   margin-bottom: 18px;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
-.agoda-result-card:hover {
+.stay-result-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
 }
 
-.agoda-card-noon-banner {
-  background: #1f2937;
-  color: #ffffff;
-  padding: 6px 16px;
-  font-size: 11px;
-  font-weight: 700;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  letter-spacing: 0.3px;
-}
-
-.agoda-card-noon-banner span {
-  color: #fde047;
-}
-
-.agoda-card-noon-banner small {
-  color: #d1d5db;
-  font-weight: 400;
-}
-
-.agoda-card-main-grid {
+.stay-card-main-grid {
   display: grid;
-  grid-template-columns: 260px 1fr 220px;
+  grid-template-columns: 260px 1fr 230px;
   gap: 16px;
   padding: 16px;
 }
 
-.agoda-result-gallery {
+.stay-result-gallery {
   position: relative;
-  height: 185px;
+  height: 180px;
   border-radius: 8px;
   overflow: hidden;
   background: #f1f5f9;
 }
 
-.agoda-result-gallery img,
-.agoda-result-gallery .stay-image {
+.stay-result-gallery img,
+.stay-result-gallery .stay-image {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  display: block;
 }
 
-.agoda-badge-built {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  background: #2563eb;
-  color: #ffffff;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 3px 8px;
-  border-radius: 4px;
+.stay-result-gallery-link {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.agoda-photo-counter {
+.stay-photo-counter {
   position: absolute;
   bottom: 8px;
   left: 8px;
-  background: rgba(0, 0, 0, 0.6);
+  background: rgba(0, 0, 0, 0.65);
   color: #ffffff;
-  font-size: 10px;
-  padding: 2px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 7px;
   border-radius: 4px;
 }
 
-.agoda-heart-btn {
+.stay-heart-btn {
   position: absolute;
   top: 8px;
   right: 8px;
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.9);
   border: 0;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
+  width: 32px;
+  height: 32px;
   border-radius: 50%;
   color: #ef4444;
-  font-size: 16px;
+  font-size: 17px;
+  color: #64748b;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  transition: all 0.15s ease;
 }
 
-.agoda-result-info {
+.stay-heart-btn:hover {
+  color: #e12d2d;
+  background: white;
+}
+
+.stay-result-info {
   display: flex;
   flex-direction: column;
   gap: 6px;
   min-width: 0;
 }
 
-.agoda-result-name {
+.stay-result-name {
   font-size: 17px;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.35;
   margin: 0;
 }
 
-.agoda-result-name a {
-  color: #111827;
+.stay-result-name a {
+  color: #0f172a;
   text-decoration: none;
 }
 
-.agoda-result-name a:hover {
-  color: #2468e5;
+.stay-result-name a:hover {
+  color: #2563eb;
 }
 
-.agoda-result-stars {
-  color: #eab308;
-  font-size: 13px;
-  letter-spacing: 2px;
-}
-
-.agoda-result-address {
-  font-size: 12px;
-  color: #6b7280;
+.stay-result-meta-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin: 0;
-}
-
-.agoda-tag-row {
-  display: flex;
-  gap: 6px;
   flex-wrap: wrap;
-  margin-top: 4px;
+  gap: 6px;
+  margin-top: 2px;
 }
 
-.agoda-tag-ad {
-  font-size: 10px;
-  color: #6b7280;
-  border: 1px solid #d1d5db;
-  padding: 2px 6px;
-  border-radius: 3px;
+.stay-result-stars {
+  color: #f59e0b;
+  font-size: 13px;
+  letter-spacing: 1px;
+  line-height: 1;
 }
 
-.agoda-tag-noon {
-  font-size: 10px;
-  font-weight: 700;
-  background: #fce7f3;
-  color: #be185d;
-  padding: 2px 6px;
-  border-radius: 3px;
-}
-
-.agoda-tag-vip {
-  font-size: 10px;
-  font-weight: 700;
-  background: #1e293b;
-  color: #fbbf24;
-  padding: 2px 6px;
-  border-radius: 3px;
-}
-
-.agoda-result-features {
+.stay-result-address {
   font-size: 12px;
-  color: #059669;
-  font-weight: 500;
-  margin-top: 4px;
+  color: #2563eb;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  cursor: pointer;
 }
 
-.agoda-result-urgency {
+.stay-result-address:hover {
+  text-decoration: underline;
+}
+
+.stay-result-urgency {
+  margin-top: 8px;
+}
+
+.stay-result-urgency span {
   font-size: 11px;
+  font-weight: 600;
   color: #dc2626;
   background: #fef2f2;
-  padding: 4px 8px;
+  padding: 3px 8px;
   border-radius: 4px;
   display: inline-block;
-  align-self: flex-start;
-  margin-top: auto;
+  border: 1px solid #fecaca;
 }
 
-.agoda-result-price-col {
+.stay-result-price-col {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   justify-content: space-between;
-  border-left: 1px solid #f3f4f6;
+  border-left: 1px solid #f1f5f9;
   padding-left: 16px;
   text-align: right;
 }
 
-.agoda-score-card {
+.stay-score-card {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.agoda-score-desc {
+.stay-score-desc {
   text-align: right;
   display: flex;
   flex-direction: column;
 }
 
-.agoda-score-desc strong {
+.stay-score-desc strong {
   font-size: 13px;
-  color: #1f2937;
+  color: #0f172a;
 }
 
-.agoda-score-desc small {
+.stay-score-desc small {
   font-size: 11px;
-  color: #6b7280;
+  color: #64748b;
 }
 
-.agoda-score-num {
-  background: #2468e5;
+.stay-score-num {
+  background: #2563eb;
   color: #ffffff;
   font-weight: 700;
   font-size: 14px;
@@ -4845,7 +4943,7 @@ html:has(.detail-dialog[open]) {
   border-radius: 6px;
 }
 
-.agoda-price-block {
+.stay-price-block {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -4854,46 +4952,19 @@ html:has(.detail-dialog[open]) {
   margin-bottom: 8px;
 }
 
-.agoda-tag-coupon {
-  font-size: 10px;
-  color: #dc2626;
-  background: #fee2e2;
-  padding: 2px 6px;
-  border-radius: 3px;
-  font-weight: 600;
-}
-
-.agoda-strike-price {
-  font-size: 12px;
-  color: #9ca3af;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.agoda-strike-pct {
-  color: #ef4444;
-  font-weight: 700;
-}
-
-.agoda-final-price strong {
+.stay-final-price strong {
   font-size: 22px;
-  color: #dc2626;
-  font-weight: 800;
-}
-
-.agoda-free-cancellation {
-  font-size: 11px;
   font-weight: 700;
-  color: #059669;
+  color: #e11d48;
 }
 
-.agoda-price-subtext {
-  font-size: 10px;
-  color: #9ca3af;
+.stay-price-total {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
 }
 
-.agoda-view-deal-btn {
+.stay-view-deal-btn {
   background: #2468e5;
   color: #ffffff !important;
   font-weight: 700;
@@ -4908,15 +4979,15 @@ html:has(.detail-dialog[open]) {
   box-sizing: border-box;
 }
 
-.agoda-view-deal-btn:hover {
+.stay-view-deal-btn:hover {
   background: #1d4ed8;
 }
 
 @media (max-width: 900px) {
-  .agoda-card-main-grid {
+  .stay-card-main-grid {
     grid-template-columns: 1fr;
   }
-  .agoda-result-price-col {
+  .stay-result-price-col {
     border-left: 0;
     border-top: 1px solid #f3f4f6;
     padding-left: 0;
@@ -4924,10 +4995,10 @@ html:has(.detail-dialog[open]) {
     align-items: stretch;
     text-align: left;
   }
-  .agoda-score-card {
+  .stay-score-card {
     justify-content: flex-start;
   }
-  .agoda-price-block {
+  .stay-price-block {
     align-items: flex-start;
   }
 }

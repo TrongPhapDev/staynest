@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useAuth } from "./auth-provider";
 import { useApiClient } from "./auth-provider";
 import { ErrorBox } from "./app-ui";
+import { useInlineValidation } from "./inline-validation";
 
 export function AccountProfile() {
   const { api, reloadCurrentUser } = useApiClient();
@@ -13,6 +14,9 @@ export function AccountProfile() {
     [error, setError] = useState(""),
     [message, setMessage] = useState("");
   const lock = useRef(false);
+  const validation = useInlineValidation({
+    fullName: { required: "Vui lòng nhập họ và tên.", validate: (value) => value.trim().length < 2 ? "Họ và tên cần ít nhất 2 ký tự." : undefined },
+  });
   const [imageFailed, setImageFailed] = useState<string | null>(null);
   useEffect(() => setName(user?.fullName || ""), [user?.fullName]);
   async function change(action: () => Promise<unknown>, success: string) {
@@ -106,14 +110,12 @@ export function AccountProfile() {
         <section className="surface-card">
           <h2>Thông tin cá nhân</h2>
           <form
+            {...validation.formProps}
             className="app-form"
             onSubmit={(event) => {
               event.preventDefault();
+              if (!validation.validate(event.currentTarget)) return;
               const fullName = name.trim();
-              if (fullName.length < 2) {
-                setError("Họ tên cần ít nhất 2 ký tự.");
-                return;
-              }
               void change(
                 () =>
                   api("users/me", {
@@ -128,6 +130,7 @@ export function AccountProfile() {
               <label>
                 Họ và tên
                 <input
+                  {...validation.field("fullName")}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   minLength={2}
@@ -135,6 +138,7 @@ export function AccountProfile() {
                   autoComplete="name"
                   required
                 />
+                {validation.error("fullName")}
               </label>
               <label>
                 Email

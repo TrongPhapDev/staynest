@@ -25,7 +25,7 @@ export function PhotoGallery({
   const current = photos[index];
   const move = (amount: number) =>
     setIndex((v) => (v + amount + photos.length) % photos.length);
-  if (!source.length)
+  if (compact && !source.length)
     return (
       <div className="photo-empty">
         <Icon name="home" size={40} />
@@ -35,7 +35,7 @@ export function PhotoGallery({
   return (
     <>
       <div className={compact ? "room-gallery" : "property-gallery"}>
-        {source.slice(0, compact ? 1 : 5).map((photo, i) => (
+        {source.slice(0, compact ? 1 : 7).map((photo, i) => (
           <button
             key={photo.id}
             type="button"
@@ -53,21 +53,20 @@ export function PhotoGallery({
               name={photo.caption}
             />
             {i === 0 && (
-              <span className="gallery-caption">
-                {compact
-                  ? `${source.length} ảnh · Xem chi tiết`
-                  : "Khám phá không gian"}
-              </span>
-            )}
-            {i === Math.min(4, source.length - 1) && !compact && (
-              <span className="gallery-all">
-                Xem tất cả {source.length} ảnh
+              <span className={compact ? "gallery-caption" : "stay-mosaic-view-all"}>
+                {compact ? (
+                  `${source.length} ảnh · Xem chi tiết`
+                ) : (
+                  <>
+                    <Icon name="camera" size={15} /> Xem mọi bức ảnh ({source.length})
+                  </>
+                )}
               </span>
             )}
           </button>
         ))}
       </div>
-      <dialog
+      {source.length > 0 && <dialog
         ref={dialog}
         className="photo-dialog"
         aria-label={`Thư viện ảnh ${name}`}
@@ -131,7 +130,6 @@ export function PhotoGallery({
               <img src={current.url} alt={current.caption} />
               <figcaption>
                 {current.caption} · {index + 1}/{photos.length}
-                {current.illustrative ? " · Ảnh minh họa" : ""}
               </figcaption>
             </figure>
           )}
@@ -157,7 +155,7 @@ export function PhotoGallery({
             </button>
           ))}
         </div>
-      </dialog>
+      </dialog>}
     </>
   );
 }

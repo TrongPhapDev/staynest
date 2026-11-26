@@ -13,7 +13,7 @@ export async function generateMetadata({
   const destination = destinations.find((item) => item.slug === slug);
   return {
     title: destination
-      ? `Khách sạn và nơi để ở tại ${destination.name} | StayNest`
+      ? `Khách sạn và chỗ nghỉ tại ${destination.name} | StayNest`
       : "Điểm đến | StayNest",
   };
 }
@@ -30,7 +30,7 @@ export default async function DestinationPage({
   return (
     <>
       <Header />
-      <DestinationLandingContent destination={destination} />
+      <DestinationLandingContent key={destination.slug} destination={destination} />
       <SiteFooter />
     </>
   );

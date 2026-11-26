@@ -1,8 +1,10 @@
 import type { CSSProperties } from "react";
 
 const paths: Record<string, string> = {
+  "eye-off": "M3 3l18 18M10.6 5.1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.7M6.2 6.2A18 18 0 0 0 2 12s3.5 7 10 7a10 10 0 0 0 4.1-.9m-6.6-8.6a3.5 3.5 0 0 0 5 5",
   filter: "M4 7h16M7 12h10M10 17h4M8 5v4M16 10v4M12 15v4",
   search: "m21 21-4.35-4.35M19 10.5a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0",
+  camera: "M4 6h4l2-2h4l2 2h4a1 1 0 0 1 1 1v12H3V7a1 1 0 0 1 1-1ZM16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
   calendar: "M8 2v4m8-4v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2",
   people:
     "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2m20 0v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0",
@@ -18,6 +20,8 @@ const paths: Record<string, string> = {
   document: "M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6",
   logout: "M9 4H4v16h5M12 8l4 4-4 4M8 12h13",
   external: "M14 3h7v7M21 3 10 14M10 4H4v16h16v-6",
+  mail: "M3 5h18v14H3zM3 6l9 7 9-7",
+  phone: "M6 3H3v2a16 16 0 0 0 16 16h2v-5l-5-2-2 2a12 12 0 0 1-6-6l2-2-2-5z",
   close: "m6 6 12 12M18 6 6 18",
   user: "M20 21v-2a7 7 0 0 0-14 0v2M17 7a5 5 0 1 1-10 0 5 5 0 0 1 10 0",
   menu: "M4 6h16M4 12h16M4 18h16",
@@ -41,6 +45,11 @@ const paths: Record<string, string> = {
   list: "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01",
   refresh: "M20 7v5h-5M4 17v-5h5M5.6 9a7 7 0 0 1 11.5-2.6L20 12M4 12l2.9 5.6A7 7 0 0 0 18.4 15",
   logIn: "M10 17l5-5-5-5M15 12H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm0-15v5l3.5 2",
+  map: "M1 6v15l7-4 8 4 7-4V2l-7 4-8-4-7 4zm7-2v13m8-11v13",
+  wifi: "M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01",
+  car: "M14 16H9m10-4v6H5v-6m14 0l-2-5H7L5 12m14 0H5m3 6a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm11 0a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z",
+  creditCard: "M21 4H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM1 10h22",
 };
 
 export function Icon({

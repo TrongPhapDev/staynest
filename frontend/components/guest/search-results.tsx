@@ -1,18 +1,15 @@
 "use client";
+
 import { catalogLabel } from "../../lib/shared/catalog-label";
 import { searchProperties } from "../../lib/guest/api/catalog";
-import type {
-  SearchResultsProperty as Property,
-  SearchResultsPage as Page,
-} from "../../types/shared/catalog";
+import type { SearchResultsPage as Page, SearchResultsProperty } from "../../types/shared/catalog";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { SearchLoading } from "./search-loading";
 import { StayImage } from "../shared/stay-image";
 import { Icon } from "../shared/icon";
-import { displayDate } from "../shared/trip-ui";
 
 const money = (value: number) =>
   new Intl.NumberFormat("vi-VN", {
@@ -21,62 +18,52 @@ const money = (value: number) =>
     maximumFractionDigits: 0,
   }).format(value);
 
-function getReviewLabel(score: number | null | undefined) {
-  if (!score) return "Rất tốt";
-  if (score >= 9) return "Trên cả tuyệt vời";
-  if (score >= 8) return "Tuyệt vời";
-  if (score >= 7) return "Rất tốt";
-  return "Hài lòng";
-}
+// Backend Property.PropertyType enum: HOTEL, HOMESTAY, RESORT, VILLA
+const PROPERTY_TYPES = [
+  { value: "HOTEL", label: "Khách sạn" },
+  { value: "HOMESTAY", label: "Homestay" },
+  { value: "RESORT", label: "Khu nghỉ dưỡng" },
+  { value: "VILLA", label: "Biệt thự nghỉ dưỡng" },
+];
+
+const STAR_LEVELS = [5, 4, 3, 2, 1];
 
 export function SearchResults({ params }: { params: Record<string, string> }) {
   const router = useRouter();
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [completedRequest, setCompletedRequest] = useState("");
+  const [updatingQuery, startQueryUpdate] = useTransition();
   const [reload, setReload] = useState(0);
-  const [expanded, setExpanded] = useState<number | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [budgetError, setBudgetError] = useState("");
   const [textFilter, setTextFilter] = useState("");
-  const [onlyAvailable, setOnlyAvailable] = useState(true);
-  const [popularFilters, setPopularFilters] = useState<string[]>([]);
-  const filterLabels: Record<string, string> = {
-    propertyType:
-      (
-        {
-          HOTEL: "Khách sạn",
-          HOMESTAY: "Homestay",
-          VILLA: "Biệt thự",
-          RESORT: "Khu nghỉ dưỡng",
-        } as Record<string, string>
-      )[params.propertyType] || params.propertyType,
-    minTotalPrice: `Từ ${money(Number(params.minTotalPrice))}`,
-    maxTotalPrice: `Đến ${money(Number(params.maxTotalPrice))}`,
-    starRating: `${params.starRating} sao`,
-  };
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [favorites, setFavorites] = useState<Record<number, boolean>>({});
+
+  // Price range slider state
+  const [sliderMax, setSliderMax] = useState<number>(() => {
+    return params.maxTotalPrice ? Number(params.maxTotalPrice) : 20000000;
+  });
+
   const activeFilters = [
     "propertyType",
     "minTotalPrice",
     "maxTotalPrice",
     "starRating",
   ].filter((key) => params[key]);
-  const sort =
-    params.sort === "reviewRating,desc"
-      ? "reviewRating,desc"
-      : "totalPrice,asc";
-  const sortLabel =
-    sort === "reviewRating,desc"
-      ? "Đánh giá cao nhất trước"
-      : "Giá thấp nhất trước";
+
+  const sort = params.sort || "totalPrice,asc";
+
   const query = new URLSearchParams({
     ...params,
-    size: "10",
+    size: "20",
     sort,
   }).toString();
+  const requestKey = `${reload}:${query}`;
+  const loading = updatingQuery || completedRequest !== requestKey;
+
   useEffect(() => {
     const controller = new AbortController();
-    setLoading(true);
     setError("");
     searchProperties(query, controller.signal)
       .then(async (response) => {
@@ -94,17 +81,41 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) setCompletedRequest(requestKey);
       });
     return () => controller.abort();
-  }, [query, reload]);
+  }, [query, requestKey]);
+
+  function updateResults(next: URLSearchParams) {
+    startQueryUpdate(() => router.push(`/search?${next}`));
+  }
+
   function filter(name: string, value: string) {
     const next = new URLSearchParams(params);
     if (value) next.set(name, value);
     else next.delete(name);
     next.delete("page");
-    router.push(`/search?${next}`);
+    updateResults(next);
   }
+
+  function toggleStar(star: number) {
+    const current = params.starRating;
+    if (current === String(star)) {
+      filter("starRating", "");
+    } else {
+      filter("starRating", String(star));
+    }
+  }
+
+  function togglePropertyType(type: string) {
+    const current = params.propertyType;
+    if (current === type) {
+      filter("propertyType", "");
+    } else {
+      filter("propertyType", type);
+    }
+  }
+
   function clearFilters() {
     const next = new URLSearchParams(params);
     [
@@ -114,47 +125,65 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
       "starRating",
       "page",
     ].forEach((key) => next.delete(key));
-    router.push(`/search?${next}`);
+    setOnlyAvailable(false);
+    setTextFilter("");
+    setSliderMax(20000000);
+    updateResults(next);
   }
-  function applyBudget(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const lower = String(form.get("minTotalPrice") || "").trim();
-    const upper = String(form.get("maxTotalPrice") || "").trim();
-    if (
-      [lower, upper].some(
-        (value) => value !== "" && !/^\d{1,18}$/.test(value),
-      ) ||
-      (lower !== "" && upper !== "" && BigInt(lower) > BigInt(upper))
-    ) {
-      setBudgetError(
-        "Nhập giá nguyên đồng không âm; giá tối thiểu không được lớn hơn giá tối đa.",
-      );
-      return;
-    }
-    setBudgetError("");
-    const next = new URLSearchParams(params);
-    for (const [key, value] of [
-      ["minTotalPrice", lower],
-      ["maxTotalPrice", upper],
-    ]) {
-      if (value !== "") next.set(key, value);
-      else next.delete(key);
-    }
-    next.delete("page");
-    router.push(`/search?${next}`);
+
+  function onSliderChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const val = Number(e.target.value);
+    setSliderMax(val);
   }
-  const filteredList = (data?.content || []).filter((item) => {
-    if (textFilter.trim()) {
-      const q = textFilter.toLowerCase();
-      if (!item.name.toLowerCase().includes(q)) return false;
+
+  function onSliderCommit() {
+    if (sliderMax >= 20000000) {
+      filter("maxTotalPrice", "");
+    } else {
+      filter("maxTotalPrice", String(sliderMax));
     }
-    if (onlyAvailable && item.minRoomsAvailable <= 0) return false;
-    return true;
-  });
+  }
+
+  function toggleFavorite(id: number, e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
+
+
+
+  const filteredList = useMemo(() => {
+    return (data?.content || []).filter((item: SearchResultsProperty) => {
+      if (textFilter.trim()) {
+        const q = textFilter.trim().toLocaleLowerCase("vi-VN");
+        if (!catalogLabel(item.name).toLocaleLowerCase("vi-VN").includes(q)) return false;
+      }
+      if (onlyAvailable) {
+        if (item.minRoomsAvailable <= 0) return false;
+      }
+      return true;
+    });
+  }, [data?.content, textFilter, onlyAvailable]);
+
+  const city = params.city || "Việt Nam";
+
+  // Quy đổi điểm 5 sao của backend sang thang điểm 10 chuẩn StayNest
+  const getStayNestScore = (rating: number) => {
+    const score10 = Math.min(10, Math.max(1, rating * 2));
+    return score10.toFixed(1).replace(".", ",");
+  };
+
+  const getScoreVerdict = (rating10: number) => {
+    if (rating10 >= 9.0) return "Trên cả tuyệt vời";
+    if (rating10 >= 8.5) return "Tuyệt vời";
+    if (rating10 >= 8.0) return "Rất tốt";
+    if (rating10 >= 7.0) return "Hài lòng";
+    return "Được";
+  };
 
   return (
-    <div className="results-layout">
+    <div className="results-layout staynest-results-layout">
+      {/* Mobile filter drawer trigger */}
       <button
         className="mobile-filter-toggle"
         aria-expanded={filtersOpen}
@@ -165,226 +194,220 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
         {activeFilters.length ? ` (${activeFilters.length})` : ""}
         <Icon name="chevron" size={16} />
       </button>
+
+      {/* CỘT BỘ LỌC BÊN TRÁI (THEO CHUẨN STAYNEST) */}
       <aside
         id="search-filters"
-        className={`filter-panel ${filtersOpen ? "filters-open" : ""}`}
+        className={`filter-panel staynest-sidebar ${filtersOpen ? "filters-open" : ""}`}
       >
-        {/* CARD BẢN ĐỒ AGODA (IMAGE 1) */}
-        <div className="agoda-search-map-card">
-          <div className="agoda-search-map-pin">📍</div>
-          <button
-            type="button"
-            className="agoda-search-map-btn"
-            onClick={() => {
-              window.open(
-                `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(params.city || "Vũng Tàu")}`,
-                "_blank",
-                "noopener,noreferrer",
-              );
-            }}
-          >
-            XEM VỊ TRÍ
-          </button>
+        {/* StayNest Map Card */}
+        <div className="staynest-map-card">
+          <div className="staynest-map-graphic">
+            <div className="staynest-map-pin-anchor">
+              <div className="staynest-map-red-pin">
+                <div className="staynest-map-pin-dot" />
+              </div>
+            </div>
+            <a
+              className="staynest-map-floating-btn"
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(city)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span>Xem vị trí</span>
+            </a>
+          </div>
         </div>
 
-        {/* TÌM KIẾM VĂN BẢN (IMAGE 1) */}
-        <div className="agoda-sidebar-block">
-          <span className="agoda-sidebar-label">Tìm kiếm văn bản</span>
-          <div className="agoda-sidebar-input-box">
-            <Icon name="search" size={16} />
+        {/* Lọc theo tên chỗ nghỉ trên trang */}
+        <div className="staynest-filter-group staynest-search-box-group">
+          <h3 className="staynest-filter-title">Lọc theo tên trên trang này</h3>
+          <div className="staynest-search-input-wrap">
+            <Icon name="search" size={16} className="staynest-search-icon" />
             <input
-              type="text"
-              placeholder="Nhập tên chỗ nghỉ..."
+              id="search-current-page"
+              type="search"
+              placeholder={`Căn hộ, khách sạn tại ${city}...`}
               value={textFilter}
-              onChange={(e) => setTextFilter(e.target.value)}
+              onChange={(event) => setTextFilter(event.target.value)}
+              aria-label="Lọc chỗ nghỉ theo tên"
             />
           </div>
         </div>
 
-        {activeFilters.length > 0 && (
-          <button className="text-link clear-filters" onClick={clearFilters}>
-            Xóa tất cả bộ lọc
-          </button>
+        {/* Khoảng giá mỗi đêm */}
+        <div className="staynest-filter-group">
+          <h3 className="staynest-filter-title">Giá mỗi đêm</h3>
+          <div className="staynest-price-boxes-row">
+            <div className="staynest-price-box">
+              <span className="staynest-price-box-label">TỐI THIỂU</span>
+              <span className="staynest-price-box-val">₫ 0</span>
+            </div>
+            <span className="staynest-price-box-dash">–</span>
+            <div className="staynest-price-box">
+              <span className="staynest-price-box-label">TỐI ĐA</span>
+              <span className="staynest-price-box-val">
+                {sliderMax >= 20000000 ? "₫ 20.000.000+" : `₫ ${sliderMax.toLocaleString("vi-VN")}`}
+              </span>
+            </div>
+          </div>
+          <div className="staynest-price-range-sub">
+            Khoảng giá: từ 0 ₫ đến {sliderMax >= 20000000 ? "Không giới hạn" : `${sliderMax.toLocaleString("vi-VN")} ₫`}
+          </div>
+          <div className="staynest-slider-track-wrap">
+            <input
+              type="range"
+              min="200000"
+              max="20000000"
+              step="100000"
+              value={sliderMax}
+              onChange={onSliderChange}
+              onMouseUp={onSliderCommit}
+              onTouchEnd={onSliderCommit}
+              className="staynest-range-slider"
+              aria-label="Khoảng giá mỗi đêm"
+            />
+          </div>
+        </div>
+
+        {/* Nút xóa bộ lọc */}
+        {(activeFilters.length > 0 || onlyAvailable || textFilter) && (
+          <div className="staynest-filter-group staynest-clear-wrap">
+            <button className="staynest-clear-filters-link" onClick={clearFilters}>
+              Xóa tất cả bộ lọc
+            </button>
+          </div>
         )}
 
-        <details className="budget-range" open>
-          <summary>Giá mỗi đêm (VND)</summary>
-          <form
-            key={`${params.minTotalPrice}-${params.maxTotalPrice}`}
-            onSubmit={applyBudget}
-          >
-            <label>
-              Tối thiểu (VND)
-              <input
-                name="minTotalPrice"
-                inputMode="numeric"
-                maxLength={18}
-                defaultValue={params.minTotalPrice || ""}
-                placeholder="0 ₫"
-              />
-            </label>
-            <label>
-              Tối đa (VND)
-              <input
-                name="maxTotalPrice"
-                inputMode="numeric"
-                maxLength={18}
-                defaultValue={params.maxTotalPrice || ""}
-                placeholder="Không giới hạn"
-              />
-            </label>
-            {budgetError && (
-              <p role="alert" className="form-error">
-                {budgetError}
-              </p>
-            )}
-            <button className="outline-button" type="submit">
-              Áp dụng khoảng giá
-            </button>
-          </form>
-        </details>
-
-        {/* BỘ LỌC PHỔ BIẾN CHO THÀNH PHỐ (IMAGE 1) */}
-        <div className="agoda-sidebar-block" style={{ marginTop: "18px" }}>
-          <span className="agoda-sidebar-label">
-            Bộ lọc phổ biến cho {params.city || "Vũng Tàu"}
-          </span>
-          <div className="agoda-sidebar-checkbox-list">
-            {[
-              "Hủy miễn phí",
-              "Máy pha trà/cà phê",
-              "Điều hòa",
-              "Được phép đưa thú cưng vào phòng",
-              "Bồn tắm",
-              "Truy cập Internet",
-              "Ban công/sân hiên",
-              "Nhà hàng",
-            ].map((label) => (
-              <label className="agoda-checkbox-item" key={label}>
-                <input
-                  type="checkbox"
-                  checked={popularFilters.includes(label)}
-                  onChange={(e) => {
-                    if (e.target.checked) setPopularFilters((p) => [...p, label]);
-                    else setPopularFilters((p) => p.filter((x) => x !== label));
-                  }}
-                />
-                <span>{label}</span>
-              </label>
-            ))}
+        {/* Xếp hạng sao */}
+        <div className="staynest-filter-group">
+          <h3 className="staynest-filter-title">Xếp hạng sao</h3>
+          <div className="staynest-checkbox-list">
+            {STAR_LEVELS.map((star) => {
+              const isChecked = params.starRating === String(star);
+              return (
+                <label key={star} className="staynest-checkbox-item">
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => toggleStar(star)}
+                  />
+                  <span className="staynest-custom-checkbox" />
+                  <span className="staynest-checkbox-label">
+                    <span className="staynest-stars-gold">
+                      {"★".repeat(star)}
+                    </span>
+                    <span className="staynest-star-count-text">({star} sao)</span>
+                  </span>
+                </label>
+              );
+            })}
           </div>
         </div>
 
-        {/* TÌNH TRẠNG PHÒNG TRỐNG */}
-        <div className="agoda-sidebar-block">
-          <span className="agoda-sidebar-label">Tình trạng phòng trống</span>
-          <label className="agoda-checkbox-item">
-            <input
-              type="checkbox"
-              checked={onlyAvailable}
-              onChange={(e) => setOnlyAvailable(e.target.checked)}
-            />
-            <span>Chỉ hiện chỗ nghỉ còn phòng</span>
-          </label>
+        {/* Loại hình nơi ở */}
+        <div className="staynest-filter-group">
+          <h3 className="staynest-filter-title">Loại hình nơi ở</h3>
+          <div className="staynest-checkbox-list">
+            {PROPERTY_TYPES.map((type) => {
+              const isChecked = params.propertyType === type.value;
+              return (
+                <label key={type.value} className="staynest-checkbox-item">
+                  <input
+                    type="checkbox"
+                    checked={isChecked}
+                    onChange={() => togglePropertyType(type.value)}
+                  />
+                  <span className="staynest-custom-checkbox" />
+                  <span className="staynest-checkbox-label">{type.label}</span>
+                </label>
+              );
+            })}
+          </div>
         </div>
 
-        <label>
-          Hạng sao khách sạn
-          <select
-            value={params.starRating || ""}
-            onChange={(e) => filter("starRating", e.target.value)}
-          >
-            <option value="">Tất cả hạng sao</option>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <option value={n} key={n}>
-                {n} sao
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          Loại chỗ nghỉ
-          <select
-            value={params.propertyType || ""}
-            onChange={(e) => filter("propertyType", e.target.value)}
-          >
-            <option value="">Tất cả loại chỗ nghỉ</option>
-            <option value="HOTEL">Khách sạn</option>
-            <option value="HOMESTAY">Homestay</option>
-            <option value="VILLA">Biệt thự</option>
-            <option value="RESORT">Khu nghỉ dưỡng</option>
-          </select>
-        </label>
+        {/* Tình trạng phòng */}
+        <div className="staynest-filter-group">
+          <h3 className="staynest-filter-title">Tình trạng phòng</h3>
+          <div className="staynest-checkbox-list">
+            <label className="staynest-checkbox-item">
+              <input
+                type="checkbox"
+                checked={onlyAvailable}
+                onChange={(e) => setOnlyAvailable(e.target.checked)}
+              />
+              <span className="staynest-custom-checkbox" />
+              <span className="staynest-checkbox-label">Chỉ hiện chỗ nghỉ còn phòng</span>
+            </label>
+          </div>
+        </div>
       </aside>
 
+      {/* CỘT NỘI DUNG KẾT QUẢ BÊN PHẢI (CHUẨN STAYNEST COMPACT) */}
       <section
-        className="results-content"
+        className="results-content staynest-results-content"
         aria-live="polite"
         aria-busy={loading}
       >
-        {/* BANNER ƯU ĐÃI (IMAGE 1) */}
-        <div className="agoda-search-banner-amber">
-          <div className="agoda-banner-badge">🏷️</div>
-          <div className="agoda-banner-content">
-            <strong>Đang tìm giá rẻ hơn?</strong>
-            <span>
-              Chúng tôi vừa ra mắt trang Ưu đãi mới. Truy cập ngay để nhận mọi ưu đãi tốt nhất.
-            </span>
-          </div>
-          <button type="button" className="agoda-banner-btn-amber">
-            Đến trang Ưu đãi ngay!
-          </button>
-        </div>
-
-        {/* TIÊU ĐỀ KẾT QUẢ & SORT DROPDOWN (IMAGE 1: 2.208 cơ sở lưu trú ở Vũng Tàu) */}
-        <div className="agoda-search-header-row">
-          <h1 className="agoda-search-title">
-            {data
-              ? `${filteredList.length} cơ sở lưu trú ở ${params.city || "Vũng Tàu"}`
-              : `Cơ sở lưu trú ở ${params.city || "Vũng Tàu"}`}
+        {/* Header đếm số lượng cơ sở lưu trú + Dropdown sắp xếp */}
+        <div className="staynest-results-header-row">
+          <h1 className="staynest-results-heading">
+            {data && !loading ? (
+              <>
+                <span className="staynest-count-bold">{data.meta.totalElements.toLocaleString("vi-VN")}</span> cơ sở lưu trú ở {city}
+              </>
+            ) : (
+              `Chỗ nghỉ tại ${city}`
+            )}
           </h1>
-          <div className="agoda-sort-select-box">
-            <span>Sắp xếp theo:</span>
+          <div className="staynest-sort-dropdown-box">
+            <label htmlFor="staynest-sort-select">Sắp xếp theo:</label>
             <select
-              aria-label="Sắp xếp chỗ nghỉ"
+              id="staynest-sort-select"
+              aria-label="Sắp xếp kết quả"
               value={sort}
               onChange={(e) => filter("sort", e.target.value)}
             >
-              <option value="totalPrice,asc">Phù hợp nhất</option>
               <option value="totalPrice,asc">Giá thấp nhất trước</option>
               <option value="reviewRating,desc">Đánh giá cao nhất trước</option>
             </select>
           </div>
         </div>
 
-        <div className="agoda-featured-header">
-          <span>💖 Chỗ nghỉ nổi bật</span>
-        </div>
-
+        {/* Active Filter Chips */}
         {activeFilters.length > 0 && (
-          <div className="filter-chips" aria-label="Bộ lọc đang áp dụng">
-            {activeFilters.map((key) => (
-              <button
-                key={key}
-                onClick={() => filter(key, "")}
-                aria-label={`Bỏ bộ lọc ${filterLabels[key]}`}
-              >
-                {filterLabels[key]} <span aria-hidden="true">×</span>
-              </button>
-            ))}
+          <div className="filter-chips staynest-active-chips" aria-label="Bộ lọc đang áp dụng">
+            {activeFilters.map((key) => {
+              let label = params[key];
+              if (key === "starRating") label = `${params.starRating} sao`;
+              if (key === "propertyType") {
+                const found = PROPERTY_TYPES.find((p) => p.value === params[key]);
+                if (found) label = found.label;
+              }
+              if (key === "maxTotalPrice") label = `Giá tối đa ₫ ${Number(params[key]).toLocaleString("vi-VN")}`;
+              return (
+                <button
+                  key={key}
+                  onClick={() => filter(key, "")}
+                  aria-label={`Bỏ bộ lọc ${key}`}
+                >
+                  {label} <span aria-hidden="true">×</span>
+                </button>
+              );
+            })}
           </div>
         )}
 
+        {/* Loading skeleton */}
         {loading && (
           <div className="search-skeletons" role="status">
-            <SearchLoading
+            {!completedRequest && <SearchLoading
               key={query}
               city={params.city}
               checkIn={params.checkIn}
               checkOut={params.checkOut}
-            />
-            <p>Đang kiểm tra phòng và giá cho chuyến đi của bạn…</p>
+            />}
+            <p>{completedRequest ? "Đang cập nhật kết quả…" : "Đang kiểm tra phòng trống và giá…"}</p>
             {[1, 2, 3].map((value) => (
               <div className="skeleton-card" key={value} aria-hidden="true">
                 <div />
@@ -398,6 +421,7 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
           </div>
         )}
 
+        {/* Lỗi tải */}
         {!loading && error && (
           <div className="result-notice">
             <Icon name="search" size={38} />
@@ -413,6 +437,7 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
           </div>
         )}
 
+        {/* Không tìm thấy kết quả */}
         {!loading && data && filteredList.length === 0 && (
           <div className="result-notice">
             <Icon name="calendar" size={38} />
@@ -427,115 +452,167 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
           </div>
         )}
 
-        {/* DANH SÁCH THẺ CHỖ NGHỈ (MATCHING AGODA CARD TRONG IMAGE 1 & 2) */}
+        {/* DANH SÁCH THẺ CHỖ NGHỈ CHUẨN STAYNEST (CHIỀU CAO GỌN GÀNG, HIỂN THỊ ĐƯỢC NHIỀU THẺ) */}
         {!loading &&
           filteredList.map((item) => {
-            const nightlyPrice =
-              item.nights > 0
-                ? Math.round(Number(item.totalPrice) / item.nights)
-                : Number(item.totalPrice);
-            const origNightly = Math.round(nightlyPrice * 1.35);
             const targetUrl = `/properties/${item.id}?${new URLSearchParams({
               ...params,
               roomTypeId: String(item.roomTypeId),
               ratePlanId: String(item.ratePlanId),
             })}`;
 
+            const isFav = !!favorites[item.id];
+            const isSoldOut = item.minRoomsAvailable <= 0;
+            const nights = item.nights || 1;
+            const rooms = item.quantity || 1;
+            const nightlyPrice = Math.round(Number(item.totalPrice) / nights / rooms);
+
+            // Review score
+            const hasReviews = item.reviewRating != null && item.reviewCount && item.reviewCount > 0;
+            const rawRating = item.reviewRating ? Number(item.reviewRating) : null;
+            const staynestScoreStr = rawRating ? getStayNestScore(rawRating) : null;
+            const staynestScoreNum = rawRating ? Math.min(10, Math.max(1, rawRating * 2)) : 0;
+            const reviewComment = item.latestReviewComment?.trim();
+
             return (
-              <article className="agoda-result-card" key={item.id}>
-                <div className="agoda-card-noon-banner">
-                  <span>NOON FLASH Giá Đặc Biệt – Chỉ trong thời gian ngắn!</span>
-                  <small>Hết hạn trong 01:04:09</small>
-                </div>
-                <div className="agoda-card-main-grid">
-                  {/* CỘT 1: ẢNH CAROUSEL */}
-                  <div className="agoda-result-gallery">
-                    <StayImage
-                      src={item.primaryImageUrl}
-                      name={catalogLabel(item.name)}
-                      ai={item.primaryImageAi}
-                    />
-                    <span className="agoda-badge-built">Mới được xây dựng vào năm 2024</span>
-                    <span className="agoda-photo-counter">1/10</span>
-                    <button
-                      type="button"
-                      className="agoda-heart-btn"
-                      aria-label="Yêu thích"
-                    >
-                      ♥
-                    </button>
+              <article className="stay-result-card staynest-hotel-card" key={item.id}>
+                <Link href={targetUrl} className="staynest-card-click-wrapper">
+                  <div className="stay-card-main-grid staynest-card-grid">
+                    {/* CỘT 1: ẢNH + NÚT CHUYỂN ẢNH TRÁI / PHẢI + NÚT TIM + BỘ ĐẾM 1/5 */}
+                    <div className="stay-result-gallery staynest-card-photo-box">
+                      <StayImage
+                        src={item.primaryImageUrl}
+                        name={catalogLabel(item.name)}
+                        ai={item.primaryImageAi}
+                      />
+
+                      {/* Badge trên ảnh */}
+                      {item.starRating != null && item.starRating >= 4 ? (
+                        <span className="staynest-photo-top-badge">
+                          ★ {item.starRating} sao
+                        </span>
+                      ) : null}
+
+                      {/* Nút yêu thích góc trên phải */}
+                      <button
+                        type="button"
+                        className={`staynest-heart-btn ${isFav ? "is-fav" : ""}`}
+                        onClick={(e) => toggleFavorite(item.id, e)}
+                        aria-label="Thêm vào danh sách yêu thích"
+                      >
+                        <Icon name="heart" size={16} />
+                      </button>
+
+                      {/* Overlay hết phòng nếu minRoomsAvailable <= 0 */}
+                      {isSoldOut && (
+                        <div className="staynest-photo-soldout-overlay">
+                          <span>HẾT PHÒNG</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* CỘT 2: THÔNG TIN CHI TIẾT (BỐ CỤC CHẶT CHẼ, GỌN GÀNG CHUẨN STAYNEST) */}
+                    <div className="stay-result-info staynest-card-info-col">
+                      {/* Tên khách sạn */}
+                      <h2 className="stay-result-name staynest-card-title">
+                        {catalogLabel(item.name)}
+                      </h2>
+
+                      {/* Sao xếp hạng */}
+                      {item.starRating != null && item.starRating > 0 && (
+                        <div className="staynest-card-stars" aria-label={`${item.starRating} sao`}>
+                          {"★".repeat(item.starRating)}
+                        </div>
+                      )}
+
+                      {/* Dòng vị trí StayNest */}
+                      <div className="staynest-card-location-row">
+                        <Icon name="pin" size={12} className="staynest-pin-icon" />
+                        <span className="staynest-location-anchor-blue">
+                          {city}
+                        </span>
+                      </div>
+
+                      {/* Dòng huy hiệu: Chỉ còn X phòng + Đang được đặt nhiều */}
+                      <div className="staynest-badges-inline-row">
+                        {item.minRoomsAvailable > 0 && item.minRoomsAvailable <= 5 ? (
+                          <span className="staynest-urgency-badge-solid">
+                            Chỉ còn {item.minRoomsAvailable} phòng
+                          </span>
+                        ) : !isSoldOut ? (
+                          <span className="staynest-available-badge-compact">
+                            <Icon name="check" size={11} /> Còn phòng
+                          </span>
+                        ) : null}
+                      </div>
+
+                      {/* Tiện ích / Nhận xét khách hàng */}
+                      {reviewComment && (
+                      <div className="staynest-customer-review-line">
+                        <Icon name="message" size={12} className="staynest-quote-chat-icon" />
+                        <span className="staynest-quote-text">&ldquo;{reviewComment}&rdquo;</span>
+                      </div>
+                      )}
+                    </div>
+
+                    {/* CỘT 3: ĐÁNH GIÁ (TRÊN) & GIÁ ĐỎ LỚN (DƯỚI) - KHÔNG CÓ NÚT THỪA */}
+                    <div className="stay-result-price-col staynest-card-price-col">
+                      {/* Hộp điểm đánh giá StayNest */}
+                      <div className="staynest-review-score-box">
+                        {hasReviews && staynestScoreStr ? (
+                          <>
+                            <div className="staynest-score-badge">
+                              {staynestScoreStr}
+                            </div>
+                            <div className="staynest-score-text-wrap">
+                              <span className="staynest-score-verdict">
+                                {getScoreVerdict(staynestScoreNum)}
+                              </span>
+                              <span className="staynest-score-count">
+                                {item.reviewCount} đánh giá
+                              </span>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="staynest-score-badge staynest-score-new">
+                              —
+                            </div>
+                            <div className="staynest-score-text-wrap">
+                              <span className="staynest-score-verdict">Chưa có điểm đánh giá</span>
+                              <span className="staynest-score-count">Chưa có đánh giá</span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Khối giá thực tế */}
+                      {isSoldOut ? (
+                        <div className="staynest-soldout-banner-compact">
+                          Đã bán hết vào ngày chọn!
+                        </div>
+                      ) : (
+                        <div className="staynest-pricing-and-cta">
+                          <div className="staynest-price-meta-text">
+                            Trung bình mỗi phòng / đêm
+                          </div>
+
+                          {/* Giá đỏ đậm nổi bật */}
+                          <div className="staynest-nightly-price-row">
+                            <span className="staynest-nightly-price-value">
+                              {nightlyPrice.toLocaleString("vi-VN")} ₫
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
-
-                  {/* CỘT 2: THÔNG TIN CHÍNH */}
-                  <div className="agoda-result-info">
-                    <h2 className="agoda-result-name">
-                      <Link href={targetUrl}>{catalogLabel(item.name)}</Link>
-                    </h2>
-                    {item.starRating != null && (
-                      <div className="agoda-result-stars" aria-label={`${item.starRating} sao`}>
-                        {"★".repeat(item.starRating)}
-                      </div>
-                    )}
-                    <p className="agoda-result-address">
-                      <Icon name="pin" size={14} />
-                      <span>
-                        {params.city || "Vũng Tàu"} - Nội thành · Cách Bãi Sau 340 m · Cách Bến xe 1,4 km
-                      </span>
-                    </p>
-                    <div className="agoda-tag-row">
-                      <span className="agoda-tag-ad">Quảng cáo</span>
-                      <span className="agoda-tag-noon">NOON FLASH</span>
-                      <span className="agoda-tag-vip">★ VIP Ưu đãi</span>
-                    </div>
-                    <div className="agoda-result-features">
-                      <span>✓ View biển đẹp, Hỗ trợ check in nhiệt tình</span>
-                    </div>
-                    <div className="agoda-result-urgency">
-                      <span>
-                        Chỉ còn {item.minRoomsAvailable || 3} phòng | Được đặt gần nhất 3 tiếng trước
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* CỘT 3: ĐÁNH GIÁ & GIÁ CẢ */}
-                  <div className="agoda-result-price-col">
-                    <div className="agoda-score-card">
-                      <div className="agoda-score-num">
-                        {item.reviewRating ? Number(item.reviewRating).toFixed(1) : "7.4"}
-                      </div>
-                      <div className="agoda-score-desc">
-                        <strong>
-                          {getReviewLabel(item.reviewRating ? Number(item.reviewRating) : 7.4)}
-                        </strong>
-                        <small>{item.reviewCount || 296} reviews</small>
-                      </div>
-                    </div>
-
-                    <div className="agoda-price-block">
-                      <div className="agoda-tag-coupon">
-                        🏷️ Đã áp dụng {money(Math.round(nightlyPrice * 0.35))}
-                      </div>
-                      <div className="agoda-strike-price">
-                        <del>{money(origNightly)}</del>
-                        <span className="agoda-strike-pct">-35%</span>
-                      </div>
-                      <div className="agoda-final-price">
-                        <strong>{money(nightlyPrice)}</strong>
-                      </div>
-                      <div className="agoda-free-cancellation">+ HỦY MIỄN PHÍ</div>
-                      <span className="agoda-price-subtext">
-                        Giá mỗi đêm chưa gồm thuế và phí
-                      </span>
-                    </div>
-
-                    <Link className="agoda-view-deal-btn" href={targetUrl}>
-                      Xem chỗ nghỉ &amp; phòng ➔
-                    </Link>
-                  </div>
-                </div>
+                </Link>
               </article>
             );
           })}
+
+        {/* Phân trang */}
         {!loading && data && data.meta.totalPages > 1 && (
           <div className="pagination">
             <button
@@ -543,7 +620,7 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
               onClick={() => {
                 const next = new URLSearchParams(params);
                 next.set("page", String(data.meta.page - 1));
-                router.push(`/search?${next}`);
+                updateResults(next);
               }}
             >
               Trang trước
@@ -556,7 +633,7 @@ export function SearchResults({ params }: { params: Record<string, string> }) {
               onClick={() => {
                 const next = new URLSearchParams(params);
                 next.set("page", String(data.meta.page + 1));
-                router.push(`/search?${next}`);
+                updateResults(next);
               }}
             >
               Trang sau
