@@ -1,15 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ErrorBox, useApiData } from "../shared/app-ui";
+import { useApiData } from "../shared/app-ui";
 import { Icon } from "../shared/icon";
 import { dateInVietnam } from "../shared/search-form";
-import type { Page } from "../../types/shared/booking";
+import { usePartnerWorkspace } from "./partner-shell";
+import {
+  Card,
+  EmptyState,
+  LoadingState,
+  NoticeBanner,
+  Stat,
+  formatShortDate,
+  formatVndNumber,
+  offsetIsoDate,
+} from "./ui";
+import { ChartLegend, OccupancyChart } from "./charts";
 
-type Day = { date: string; bookings: number; sales: number; capacity: number | null; held: number };
-type Report = {
+type Day = {
+  date: string;
+  bookings: number;
+  sales: number;
+  capacity: number | null;
+  held: number;
+};
+
+type PerformanceReport = {
   propertyName: string;
   today: string;
   roomTypes: number;
@@ -23,102 +40,366 @@ type Report = {
   statuses: Record<string, number>;
   days: Day[];
 };
-type Property = { id: number; name: string; status?: string };
 
-const dateOffset = (date: string, amount: number) => new Date(Date.parse(`${date}T00:00:00Z`) + amount * 86400000).toISOString().slice(0, 10);
-const money = (value?: number | null) => value == null ? "—" : new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
-const shortDate = (value: string) => new Intl.DateTimeFormat("vi-VN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
+type ReviewSummary = {
+  count: number;
+  average: number | null;
+  reviews: { content: { id: number; ownerResponse: string | null }[] };
+};
 
-function OccupancyChart({ days }: { days: Day[] }) {
-  const width = 900;
-  const height = 250;
-  const plot = { left: 48, right: 18, top: 18, bottom: 38 };
-  const plotWidth = width - plot.left - plot.right;
-  const plotHeight = height - plot.top - plot.bottom;
-  const values = days.map((day) => day.capacity && day.capacity > 0 ? Math.min(100, Math.round(day.held / day.capacity * 100)) : null);
-  const known = values.flatMap((value) => value == null ? [] : [value]);
-  const average = known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : null;
-  const step = days.length > 1 ? plotWidth / days.length : plotWidth;
-  const x = (index: number) => plot.left + step * index + step / 2;
-  const y = (value: number) => plot.top + plotHeight * (1 - value / 100);
-  const linePoints = values.map((value, index) => value == null ? null : `${x(index)},${y(value)}`).filter(Boolean).join(" ");
-  const labelEvery = Math.max(1, Math.ceil(days.length / 12));
-
-  return <div className="partner-occupancy-chart-scroll">
-    <svg className="partner-occupancy-chart" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Biểu đồ tỷ lệ phòng đã được giữ theo ngày">
-      {[0, 20, 40, 60, 80, 100].map((value) => <g key={value}><line x1={plot.left} x2={width - plot.right} y1={y(value)} y2={y(value)} className="partner-chart-gridline"/><text x={plot.left - 9} y={y(value) + 4} textAnchor="end" className="partner-chart-axis">{value}%</text></g>)}
-      {values.map((value, index) => value == null ? null : <rect key={days[index].date} x={x(index) - Math.max(2, Math.min(11, step * .27))} y={y(value)} width={Math.max(4, Math.min(22, step * .54))} height={plot.top + plotHeight - y(value)} rx="3" className="partner-occupancy-bar"><title>{`${shortDate(days[index].date)}: ${value}% số phòng đã giữ`}</title></rect>)}
-      {average != null && <line x1={plot.left} x2={width - plot.right} y1={y(average)} y2={y(average)} className="partner-average-line"><title>{`Trung bình kỳ: ${Math.round(average)}%`}</title></line>}
-      {linePoints && <polyline points={linePoints} className="partner-occupancy-line"/>}
-      {days.map((day, index) => index % labelEvery === 0 || index === days.length - 1 ? <text key={day.date} x={x(index)} y={height - 9} textAnchor="middle" className="partner-chart-axis">{shortDate(day.date)}</text> : null)}
-    </svg>
-    {!known.length && <p className="partner-chart-empty">Chưa có dữ liệu tồn phòng theo ngày trong khoảng đã chọn.</p>}
-    <div className="partner-chart-legend"><span><i className="partner-legend-bar"/>Công suất đã giữ</span><span><i className="partner-legend-average"/>Trung bình cơ sở trong kỳ</span></div>
-  </div>;
-}
+const PERIOD_OPTIONS = [
+  { label: "7 ngày gần nhất", days: 7 },
+  { label: "30 ngày gần nhất", days: 30 },
+  { label: "90 ngày gần nhất", days: 90 },
+];
 
 export function PartnerOverview() {
-  const searchParams = useSearchParams();
+  const { propertyId, selectedProperty, propertiesLoading, propertiesError, reloadProperties } =
+    usePartnerWorkspace();
   const today = dateInVietnam();
-  const [period, setPeriod] = useState(90);
-  const properties = useApiData<Page<Property>>("partner/properties/mine?page=0&size=50");
-  const propertyId = searchParams.get("propertyId") || String(properties.data?.content[0]?.id || "");
-  const from = dateOffset(today, -(period - 1));
-  const report = useApiData<Report>(propertyId ? `partner/properties/${encodeURIComponent(propertyId)}/performance?${new URLSearchParams({ from, to: today })}` : null);
+  const [periodDays, setPeriodDays] = useState(30);
+  const [occRange, setOccRange] = useState(8);
+
+  const from = offsetIsoDate(today, -(periodDays - 1));
+  const report = useApiData<PerformanceReport>(
+    propertyId
+      ? `partner/properties/${encodeURIComponent(propertyId)}/performance?${new URLSearchParams({ from, to: today })}`
+      : null
+  );
+  const reviews = useApiData<ReviewSummary>(
+    propertyId ? `partner/reviews/property/${encodeURIComponent(propertyId)}?page=0&size=20` : null
+  );
+
   const statuses = report.data?.statuses || {};
-  const totalBookings = useMemo(() => Object.values(statuses).reduce((sum, value) => sum + Number(value || 0), 0), [statuses]);
-  const cancelled = Number(statuses.CANCELLED || 0) + Number(statuses.EXPIRED || 0);
+  const totalBookings = useMemo(
+    () => Object.values(statuses).reduce((sum, v) => sum + Number(v || 0), 0),
+    [statuses]
+  );
+  const cancelledBookings =
+    Number(statuses.CANCELLED || 0) +
+    Number(statuses.EXPIRED || 0) +
+    Number(statuses.NO_SHOW || 0);
+  const pendingBookings = Number(statuses.PENDING || 0);
+  const unansweredReviews = useMemo(
+    () => (reviews.data?.reviews?.content || []).filter((r) => !r.ownerResponse).length,
+    [reviews.data]
+  );
 
-  if (properties.loading) return <div className="partner-page"><div className="partner-page-loading" role="status">Đang tải thông tin chỗ nghỉ…</div></div>;
-  if (properties.error) return <div className="partner-page"><ErrorBox message={properties.error} retry={properties.reload} /></div>;
-  if (!propertyId) return <div className="partner-page"><section className="partner-empty-state"><span className="partner-empty-icon"><Icon name="building" size={25} /></span><p className="partner-eyebrow">BẮT ĐẦU QUẢN LÝ</p><h1>Thêm chỗ nghỉ đầu tiên</h1><p>Tạo hồ sơ cơ sở lưu trú để quản lý phòng, giá, tồn phòng và đơn đặt phòng từ một nơi.</p><Link className="partner-primary-button" href="/partner/properties">Thêm chỗ nghỉ</Link></section></div>;
+  // Occupancy chart slice (last 8 or 14 days from report)
+  const occDays = useMemo(() => {
+    const all = report.data?.days || [];
+    return all.slice(-Math.min(occRange, all.length));
+  }, [report.data?.days, occRange]);
 
-  return <div className="partner-page partner-overview-page">
-    <section className="partner-page-heading partner-overview-heading">
-      <div><p className="partner-eyebrow">TRUNG TÂM VẬN HÀNH</p><h1>{report.data?.propertyName || "Tổng quan chỗ nghỉ"}</h1><p>Theo dõi đặt phòng, hiệu quả kinh doanh và tình hình phòng trong một màn hình.</p></div>
-      <label className="partner-select-control"><span>Khoảng thời gian</span><select aria-label="Khoảng thời gian báo cáo" value={period} onChange={(event) => setPeriod(Number(event.target.value))}><option value={7}>7 ngày gần nhất</option><option value={30}>30 ngày gần nhất</option><option value={90}>90 ngày gần nhất</option></select></label>
-    </section>
-    {report.error && <ErrorBox message={report.error} retry={report.reload} />}
-    {report.loading && <div className="partner-page-loading" role="status">Đang tổng hợp số liệu…</div>}
-    {report.data && <>
-      <section className="partner-summary-grid" aria-label="Tóm tắt kinh doanh">
-        <article className="partner-summary-card"><header><h2>Kết quả kinh doanh</h2><span>{period} ngày</span></header><div className="partner-summary-metrics">
-          <div><span>Đặt phòng</span><strong>{totalBookings.toLocaleString("vi-VN")}</strong></div>
-          <div><span>Đêm phòng</span><strong>{report.data.roomNights.toLocaleString("vi-VN")}</strong></div>
-          <div><span>Giá trị TB / đêm</span><strong>{money(report.data.averageNight)}</strong></div>
-          <div><span>Doanh thu ghi nhận</span><strong>{money(report.data.sales)}</strong></div>
-        </div><Link href={`/partner/performance?propertyId=${encodeURIComponent(propertyId)}`}>Mở báo cáo chi tiết <Icon name="arrow" size={14}/></Link></article>
-        <article className="partner-summary-card"><header><h2>Lịch khách lưu trú</h2><Link href={`/partner/bookings?propertyId=${encodeURIComponent(propertyId)}&arrival=${today}`}>7 ngày tới <Icon name="chevron" size={13}/></Link></header><div className="partner-summary-metrics partner-summary-metrics-operations">
-          <div><span>Nhận phòng hôm nay</span><strong>{report.data.arrivalsToday}</strong></div>
-          <div><span>Trả phòng hôm nay</span><strong>{report.data.departuresToday}</strong></div>
-          <div><span>Đơn đã hủy / hết hạn</span><strong>{cancelled}</strong></div>
-        </div><div className="partner-summary-footer"><span>Doanh thu đã thanh toán</span><strong>{money(report.data.received)}</strong></div></article>
-      </section>
+  const occValues = useMemo(
+    () =>
+      occDays.map((d) =>
+        d.capacity && d.capacity > 0
+          ? Math.min(100, Math.round((d.held / d.capacity) * 100))
+          : null
+      ),
+    [occDays]
+  );
 
-      <section className="partner-dashboard-grid partner-insights-grid">
-        <article className="partner-panel partner-suggestions-panel"><header className="partner-panel-heading"><div><h2>Việc nên làm</h2><p>Gợi ý dựa trên dữ liệu và trạng thái chỗ nghỉ của bạn.</p></div></header>
-          <div className="partner-suggestion-list">
-            {report.data.roomTypes === 0 && <Link href={`/partner/properties/${encodeURIComponent(propertyId)}`}><span className="partner-suggestion-icon"><Icon name="bed" size={18}/></span><span><strong>Tạo loại phòng đầu tiên</strong><small>Khách cần thấy lựa chọn phòng trước khi đặt.</small></span><Icon name="arrow" size={15}/></Link>}
-            {report.data.capacityToday == null && <Link href={`/partner/inventory?propertyId=${encodeURIComponent(propertyId)}`}><span className="partner-suggestion-icon"><Icon name="calendar" size={18}/></span><span><strong>Cập nhật giá và phòng trống</strong><small>Chưa có lịch tồn phòng để tính công suất hôm nay.</small></span><Icon name="arrow" size={15}/></Link>}
-            <Link href={`/partner/bookings?propertyId=${encodeURIComponent(propertyId)}`}><span className="partner-suggestion-icon"><Icon name="calendar" size={18}/></span><span><strong>Kiểm tra danh sách đặt phòng</strong><small>{totalBookings ? `${totalBookings} đơn phát sinh trong kỳ đang chọn.` : "Theo dõi các đơn mới và lịch khách đến."}</small></span><Icon name="arrow" size={15}/></Link>
-            <Link href={`/partner/reviews?propertyId=${encodeURIComponent(propertyId)}`}><span className="partner-suggestion-icon"><Icon name="document" size={18}/></span><span><strong>Phản hồi nhận xét của khách</strong><small>Quản lý đánh giá để chăm sóc trải nghiệm lưu trú.</small></span><Icon name="arrow" size={15}/></Link>
+  const avgOccupancy = useMemo(() => {
+    const valid = occValues.filter((v): v is number => v != null);
+    if (!valid.length) return null;
+    return valid.reduce((a, b) => a + b, 0) / valid.length;
+  }, [occValues]);
+
+  // Content completeness score from real property data
+  const contentChecks = useMemo(() => {
+    if (!selectedProperty || !report.data) return { score: 0, total: 4, label: "Đang kiểm tra" };
+    let score = 0;
+    if (selectedProperty.description && selectedProperty.description.trim().length >= 20) score++;
+    if (selectedProperty.latitude != null && selectedProperty.longitude != null) score++;
+    if (report.data.roomTypes > 0) score++;
+    if (report.data.capacityToday != null && report.data.capacityToday > 0) score++;
+    const label = score === 4 ? "Hoàn hảo (4/4)" : score >= 3 ? `Tốt (${score}/4)` : `Cần bổ sung (${score}/4)`;
+    return { score, total: 4, label };
+  }, [selectedProperty, report.data]);
+
+  if (propertiesLoading) {
+    return (
+      <div className="snp-overview-lift">
+        <LoadingState message="Đang tải tổng quan chỗ nghỉ…" />
+      </div>
+    );
+  }
+
+  if (propertiesError) {
+    return (
+      <div className="snp-overview-lift">
+        <NoticeBanner
+          tone="error"
+          title="Chưa tải được danh sách cơ sở"
+          action={
+            <button type="button" className="snp-btn snp-btn-outline" onClick={reloadProperties}>
+              Thử lại
+            </button>
+          }
+        >
+          {propertiesError}
+        </NoticeBanner>
+      </div>
+    );
+  }
+
+  if (!propertyId) {
+    return (
+      <div className="snp-overview-lift">
+        <EmptyState
+          icon="building"
+          title="Chưa có cơ sở lưu trú nào"
+          description="Tạo cơ sở lưu trú đầu tiên để bắt đầu thiết lập loại phòng, lịch giá và tiếp nhận đơn đặt phòng trên StayNest."
+          action={
+            <Link href="/partner/properties" className="snp-btn snp-btn-primary">
+              Tạo cơ sở đầu tiên
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  const propQuery = `?propertyId=${encodeURIComponent(propertyId)}`;
+
+  return (
+    <div className="snp-overview-lift snp-stack">
+      {report.error && (
+        <NoticeBanner
+          tone="error"
+          title="Chưa tải được báo cáo hiệu suất"
+          action={
+            <button type="button" className="snp-btn snp-btn-outline" onClick={report.reload}>
+              Thử lại
+            </button>
+          }
+        >
+          {report.error}
+        </NoticeBanner>
+      )}
+
+      {/* Top Row: 2 Overlapping KPI Cards (Matches Artifact Overview) */}
+      <div className="snp-grid-2">
+        <Card compact>
+          <div className="snp-stat-grid">
+            <Stat
+              label="Bookings"
+              value={report.loading ? "…" : totalBookings.toLocaleString("vi-VN")}
+            />
+            <div className="snp-stat-row-top">
+              <Stat
+                label="Room nights"
+                value={report.loading ? "…" : (report.data?.roomNights ?? 0).toLocaleString("vi-VN")}
+              />
+              <select
+                aria-label="Chọn khoảng thời gian"
+                value={periodDays}
+                onChange={(e) => setPeriodDays(Number(e.target.value))}
+                className="snp-pill-select"
+              >
+                {PERIOD_OPTIONS.map((opt) => (
+                  <option key={opt.days} value={opt.days}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Stat
+              label="Average daily rate (VND)"
+              value={report.loading ? "…" : formatVndNumber(report.data?.averageNight)}
+            />
+            <Stat
+              label="Revenue (VND)"
+              value={report.loading ? "…" : formatVndNumber(report.data?.sales)}
+            />
           </div>
-          <div className="partner-content-status"><span className="partner-content-status-dot"/><span>Nội dung và chương trình tăng trưởng chỉ hiển thị khi có dữ liệu dịch vụ tương ứng.</span></div>
-        </article>
+          <hr className="snp-divider" />
+          <Link href={`/partner/performance${propQuery}`} className="snp-link">
+            <span>Check out more data and analytics</span>
+            <Icon name="arrow" size={14} />
+          </Link>
+        </Card>
 
-        <article className="partner-panel partner-occupancy-panel"><header className="partner-panel-heading"><div><h2>Công suất phòng</h2><p>Theo dõi số phòng đã được giữ so với tổng sức chứa mỗi ngày.</p></div><Link href={`/partner/inventory?propertyId=${encodeURIComponent(propertyId)}`}>Quản lý tồn phòng <Icon name="arrow" size={14}/></Link></header>
-          <OccupancyChart days={report.data.days || []}/>
-        </article>
-      </section>
+        <Card compact>
+          <div className="snp-stat-grid">
+            <Stat
+              label="Check-ins hôm nay"
+              value={report.loading ? "…" : (report.data?.arrivalsToday ?? 0)}
+            />
+            <div className="snp-stat-row-top">
+              <Stat
+                label="Check-outs hôm nay"
+                value={report.loading ? "…" : (report.data?.departuresToday ?? 0)}
+              />
+              <Link href={`/partner/bookings${propQuery}&arrival=${today}`} className="snp-pill-select" style={{ textDecoration: "none" }}>
+                Hôm nay
+              </Link>
+            </div>
+            <Stat
+              label="Cancelled / Expired"
+              value={report.loading ? "…" : cancelledBookings}
+            />
+            <Stat
+              label="Đã thanh toán (VND)"
+              value={report.loading ? "…" : formatVndNumber(report.data?.received)}
+            />
+          </div>
+          <hr className="snp-divider" />
+          <Link href={`/partner/bookings${propQuery}`} className="snp-link">
+            <span>Quản lý toàn bộ đơn đặt phòng</span>
+            <Icon name="arrow" size={14} />
+          </Link>
+        </Card>
+      </div>
 
-      <section className="partner-lower-grid partner-today-grid">
-        <article className="partner-panel partner-operations-panel"><header className="partner-panel-heading"><div><h2>Vận hành hôm nay</h2><p>{new Intl.DateTimeFormat("vi-VN", { dateStyle: "full", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date())}</p></div><Link href={`/partner/bookings?propertyId=${encodeURIComponent(propertyId)}`}>Tất cả đặt phòng <Icon name="arrow" size={14}/></Link></header>
-          <div className="partner-operation-row"><span className="partner-operation-icon"><Icon name="logIn" size={17}/></span><div><strong>{report.data.arrivalsToday}</strong><small>Khách nhận phòng hôm nay</small></div><Link href={`/partner/bookings?propertyId=${encodeURIComponent(propertyId)}&arrival=${today}`}>Mở danh sách</Link></div>
-          <div className="partner-operation-row"><span className="partner-operation-icon"><Icon name="logout" size={17}/></span><div><strong>{report.data.departuresToday}</strong><small>Khách trả phòng hôm nay</small></div><Link href={`/partner/bookings?propertyId=${encodeURIComponent(propertyId)}&status=CHECKED_IN`}>Mở danh sách</Link></div>
-          <div className="partner-operation-row"><span className="partner-operation-icon"><Icon name="bed" size={17}/></span><div><strong>{report.data.roomTypes}</strong><small>Loại phòng đang hoạt động</small></div><Link href={`/partner/properties/${encodeURIComponent(propertyId)}`}>Quản lý</Link></div>
-        </article>
-        <article className="partner-panel partner-status-panel"><header className="partner-panel-heading"><div><h2>Tình trạng đặt phòng</h2><p>Phân bổ trạng thái trong khoảng {period} ngày.</p></div></header><div className="partner-status-list">{Object.entries(statuses).length ? Object.entries(statuses).map(([status, count]) => <div key={status}><span className={`partner-status-dot status-${status.toLowerCase()}`}/><span>{status.replaceAll("_", " ")}</span><strong>{count}</strong></div>) : <p className="partner-chart-empty">Chưa có đơn trong kỳ.</p>}</div></article>
-      </section>
-    </>}
-  </div>;
+      {/* Lower Row: Suggestions (Left 360px) + Occupancy Chart (Right 1fr) */}
+      <div className="snp-grid-overview-lower">
+        <Card>
+          <h2 className="snp-card-title">Suggestions</h2>
+          <ul className="snp-suggestion-list">
+            {report.data && report.data.roomTypes === 0 && (
+              <li className="snp-suggestion-item">
+                <span className="snp-icon-box">
+                  <Icon name="bed" size={19} />
+                </span>
+                <div className="snp-suggestion-body">
+                  <strong>Thiết lập hạng phòng đầu tiên</strong>
+                  <p>Cơ sở chưa có hạng phòng đang mở bán cho khách đặt.</p>
+                </div>
+                <Link href={`/partner/properties${propQuery}`} className="snp-btn snp-btn-subtle snp-btn-sm">
+                  Setup
+                </Link>
+              </li>
+            )}
+
+            {report.data && report.data.capacityToday == null && (
+              <li className="snp-suggestion-item">
+                <span className="snp-icon-box">
+                  <Icon name="calendar" size={19} />
+                </span>
+                <div className="snp-suggestion-body">
+                  <strong>Mở lịch giá & phòng trống</strong>
+                  <p>Chưa có tồn phòng hôm nay để khách tìm thấy trên StayNest.</p>
+                </div>
+                <Link href={`/partner/inventory${propQuery}`} className="snp-btn snp-btn-subtle snp-btn-sm">
+                  Update
+                </Link>
+              </li>
+            )}
+
+            <li className="snp-suggestion-item">
+              <span className="snp-icon-box">
+                <Icon name="calendar" size={19} />
+              </span>
+              <div className="snp-suggestion-body">
+                <strong>Kiểm tra đơn đặt phòng</strong>
+                <p>
+                  {pendingBookings > 0
+                    ? `Có ${pendingBookings} đơn đang chờ thanh toán trong kỳ.`
+                    : `${totalBookings} đơn phát sinh trong ${periodDays} ngày gần nhất.`}
+                </p>
+              </div>
+              <Link href={`/partner/bookings${propQuery}`} className="snp-btn snp-btn-subtle snp-btn-sm">
+                Review
+              </Link>
+            </li>
+
+            <li className="snp-suggestion-item">
+              <span className="snp-icon-box">
+                <Icon name="document" size={19} />
+              </span>
+              <div className="snp-suggestion-body">
+                <strong>Phản hồi đánh giá khách hàng</strong>
+                <p>
+                  {unansweredReviews > 0
+                    ? `Có ${unansweredReviews} đánh giá mới đang chờ cơ sở phản hồi.`
+                    : `Tổng cộng ${reviews.data?.count ?? 0} đánh giá từ khách lưu trú.`}
+                </p>
+              </div>
+              <Link href={`/partner/reviews${propQuery}`} className="snp-btn snp-btn-subtle snp-btn-sm">
+                Review
+              </Link>
+            </li>
+
+            <li className="snp-suggestion-item">
+              <span className="snp-icon-box">
+                <Icon name="trendingUp" size={19} />
+              </span>
+              <div className="snp-suggestion-body">
+                <strong>Tối ưu giá theo ngày</strong>
+                <p>Điều chỉnh giá cuối tuần và tồn phòng linh hoạt trên lịch bán.</p>
+              </div>
+              <Link href={`/partner/inventory${propQuery}`} className="snp-btn snp-btn-subtle snp-btn-sm">
+                Open
+              </Link>
+            </li>
+          </ul>
+
+          <div className="snp-score-pill-bar">
+            <span style={{ color: contentChecks.score === 4 ? "#059669" : "#d97706", display: "inline-flex" }}>
+              <Icon name="check" size={16} />
+            </span>
+            <span>
+              Content score:{" "}
+              <strong style={{ color: contentChecks.score === 4 ? "#047857" : "#b45309" }}>
+                {contentChecks.label}
+              </strong>
+            </span>
+          </div>
+        </Card>
+
+        <Card>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 4 }}>
+            <div>
+              <h2 className="snp-card-title" style={{ marginBottom: 4 }}>Occupancy</h2>
+              <p className="snp-card-sub" style={{ margin: 0 }}>
+                Theo dõi tỷ lệ phòng đã được giữ so với tổng sức chứa trong {occDays.length} ngày gần nhất.
+              </p>
+            </div>
+            <select
+              aria-label="Số ngày hiển thị biểu đồ công suất"
+              value={occRange}
+              onChange={(e) => setOccRange(Number(e.target.value))}
+              className="snp-pill-select snp-pill-select--white"
+            >
+              <option value={8}>8 ngày gần nhất</option>
+              <option value={14}>14 ngày gần nhất</option>
+              <option value={30}>30 ngày gần nhất</option>
+            </select>
+          </div>
+
+          <div style={{ marginTop: 14 }}>
+            {report.loading ? (
+              <div className="snp-skeleton" style={{ height: 220 }} />
+            ) : occValues.some((v) => v != null) ? (
+              <>
+                <OccupancyChart
+                  labels={occDays.map((d) => formatShortDate(d.date))}
+                  mine={occValues}
+                  baseline={avgOccupancy}
+                />
+                <ChartLegend
+                  items={[
+                    { color: "#f5a623", label: "Công suất phòng của bạn (%)" },
+                    { color: "#7c6f9e", label: "Trung bình kỳ của cơ sở (%)" },
+                  ]}
+                />
+              </>
+            ) : (
+              <div className="snp-empty" style={{ padding: "32px 16px" }}>
+                <p style={{ marginBottom: 12 }}>
+                  Chưa có dữ liệu tồn phòng trong khoảng thời gian này để tính công suất.
+                </p>
+                <Link href={`/partner/inventory${propQuery}`} className="snp-btn snp-btn-outline snp-btn-sm">
+                  Cập nhật lịch phòng trống
+                </Link>
+              </div>
+            )}
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
 }

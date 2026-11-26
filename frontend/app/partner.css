@@ -1990,10 +1990,14 @@
 .partner-portal .partner-table td { font-variant-numeric: tabular-nums; }
 .partner-portal .inventory-day[aria-pressed=true] { background: #eef4ff; color: #174b9e; border-color: var(--blue); }
 .partner-portal .inventory-day:not(:disabled):hover { border-color: var(--blue); }
-.partner-sign-in .auth-story { color: var(--ink); background: #f3f6fb; box-shadow: none; }
-.partner-sign-in .auth-story h1 { color: var(--ink); }
-.partner-sign-in .auth-story p { color: var(--muted); }
-.partner-sign-in .auth-story :is(.eyebrow,a) { color: #1d55b8; }
+.partner-sign-in .auth-story {
+  color: #fff;
+  background: linear-gradient(90deg, #10283bf0, #10283b99) center / cover,
+    #18394a url("/images/lobby.webp") center / cover no-repeat;
+  box-shadow: none;
+}
+.partner-sign-in .auth-story :is(h1, p, .eyebrow, a) { color: #fff; }
+.partner-sign-in .auth-story a:hover { text-decoration: underline; }
 @media (max-width:760px) {
   .partner-portal .partner-report-grid { grid-template-columns: minmax(0,1fr); }
   .partner-portal .partner-extranet-topbar { min-height: 56px; }

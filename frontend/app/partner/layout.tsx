@@ -9,7 +9,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <RoleAuthProvider portal="partner">
-      {pathname === "/partner/login" ? children : <PartnerShell>{children}</PartnerShell>}
+      {pathname === "/partner" || pathname === "/partner/login" ? children : <PartnerShell>{children}</PartnerShell>}
     </RoleAuthProvider>
   );
 }
