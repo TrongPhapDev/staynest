@@ -150,6 +150,9 @@ public class CatalogContentService {
         for (var asset : selectedAssets) {
             em.refresh(asset,jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
             if(asset.isDeleting()) throw missing();
+            if (images.existsByAsset_IdAndProperty_IdNot(asset.getId(), propertyId)
+                    || roomImages.existsByAsset_IdAndRoomType_Property_IdNot(asset.getId(), propertyId))
+                throw new InvalidRequestException("Ảnh đã thuộc chỗ nghỉ khác");
             if (!actor.getId().equals(asset.getUploadedBy())
                     && actor.getRole() != User.UserRole.ADMIN
                     && !images.existsByProperty_IdAndAsset_Id(propertyId, asset.getId())

@@ -8,6 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.staynest.dto.ResultPageDTO;
 import vn.staynest.exception.InvalidRequestException;
 import vn.staynest.exception.ResourceNotFoundException;
+import vn.staynest.feature.catalog.MediaAsset;
 import vn.staynest.feature.partneraccount.Partner;
 import vn.staynest.feature.property.dto.PropertyPublicResponse;
 import vn.staynest.feature.property.dto.PropertyTopResponse;
@@ -15,6 +16,7 @@ import vn.staynest.feature.property.dto.PropertyTopResponse;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 
 @Service
@@ -105,10 +107,19 @@ public class PropertyCatalogService {
                     .map(a -> a.getLabel() != null && !a.getLabel().isBlank() ? a.getLabel() : a.getCode())
                     .toList();
 
-            List<String> gallery = new ArrayList<>();
-            if (p.getPrimaryImageUrl() != null && !p.getPrimaryImageUrl().isBlank()) {
-                gallery.add(p.getPrimaryImageUrl());
-            }
+            var gallery = new LinkedHashSet<String>();
+            em.createQuery("""
+                    SELECT i.asset FROM PropertyImage i WHERE i.property.id = :propertyId
+                    ORDER BY i.displayOrder, i.id
+                    """, MediaAsset.class).setParameter("propertyId", p.getId())
+                    .setMaxResults(9).getResultList().stream().map(MediaAsset::getUrl).forEach(gallery::add);
+            em.createQuery("""
+                    SELECT i.asset FROM RoomImage i WHERE i.roomType.property.id = :propertyId
+                    AND i.roomType.status = vn.staynest.feature.roomtype.RoomType.RoomStatus.ACTIVE
+                    ORDER BY i.roomType.id, i.displayOrder, i.id
+                    """, MediaAsset.class).setParameter("propertyId", p.getId())
+                    .setMaxResults(9).getResultList().stream().map(MediaAsset::getUrl).forEach(gallery::add);
+            gallery.remove(p.getPrimaryImageUrl());
 
             responses.add(new PropertyTopResponse(
                     p.getId(),
@@ -127,7 +138,7 @@ public class PropertyCatalogService {
                     "VND",
                     amenities,
                     highlightReview,
-                    gallery
+                    gallery.stream().limit(8).toList()
             ));
         }
 

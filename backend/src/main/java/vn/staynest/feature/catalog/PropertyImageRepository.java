@@ -10,6 +10,7 @@ public interface PropertyImageRepository extends JpaRepository<PropertyImage, Lo
     List<PropertyImage> findAllByProperty_IdOrderByDisplayOrderAscIdAsc(Long id);
 
     boolean existsByAsset_Id(Long id);
+    boolean existsByAsset_IdAndProperty_IdNot(Long assetId, Long propertyId);
 
     boolean existsByAsset_IdAndProperty_EverPublishedTrue(Long id);
 

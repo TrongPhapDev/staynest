@@ -1,6 +1,10 @@
 spring:
   application:
     name: staynest
+  config:
+    import:
+      - optional:file:../.env[.properties]
+      - optional:file:.env[.properties]
   datasource:
     url: jdbc:mysql://localhost:3306/staynest
     username: root
@@ -30,6 +34,12 @@ jwt:
   refresh-token-expiration: 259200000 # 3 days (in ms)
 
 app:
+  payment:
+    vnpay:
+      enabled: ${VNPAY_ENABLED:false}
+      terminal: ${VNPAY_TERMINAL:}
+      secret: ${VNPAY_SECRET:}
+      return-url: ${VNPAY_RETURN_URL:http://localhost:3000/payment/return}
   booking:
     expiry:
       enabled: true

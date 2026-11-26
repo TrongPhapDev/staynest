@@ -33,6 +33,10 @@ class PropertyLifecycleServiceTest {
     @BeforeEach void setup() {
         properties = mock(PropertyRepository.class); partners = mock(PartnerRepository.class);
         users = mock(UserRepository.class); security = mock(SecurityUtil.class); em = mock(EntityManager.class);
+        var query = mock(jakarta.persistence.Query.class);
+        when(em.createNativeQuery(anyString())).thenReturn(query);
+        when(query.setParameter(anyString(), any())).thenReturn(query);
+        when(query.getSingleResult()).thenReturn(5L, 1L, 0L);
         service = new PropertyLifecycleService(properties, partners, users, security, em, FACTORY.getValidator());
         actor = new User(); actor.setId(2L); actor.setRole(User.UserRole.PARTNER); actor.setStatus(User.UserStatus.ACTIVE);
         partner = new Partner(); partner.setId(7L); partner.setUserId(2L); partner.setStatus(Partner.PartnerStatus.ACTIVE);

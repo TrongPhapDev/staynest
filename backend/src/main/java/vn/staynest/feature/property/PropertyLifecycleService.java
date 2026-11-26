@@ -81,6 +81,7 @@ public class PropertyLifecycleService {
                     && property.getStatus() != Property.PropertyStatus.INACTIVE) {
                 throw new ResourceConflictException("Chỉ REJECTED hoặc INACTIVE mới được gửi duyệt lại");
             }
+            PropertyPhotoRequirements.requireComplete(entityManager, id);
             if (property.getStatus() == Property.PropertyStatus.INACTIVE) {
                 property.markPublished();
             }

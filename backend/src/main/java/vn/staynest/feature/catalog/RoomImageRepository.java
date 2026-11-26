@@ -10,6 +10,7 @@ public interface RoomImageRepository extends JpaRepository<RoomImage, Long> {
     List<RoomImage> findAllByRoomType_IdOrderByDisplayOrderAscIdAsc(Long id);
 
     boolean existsByAsset_Id(Long id);
+    boolean existsByAsset_IdAndRoomType_Property_IdNot(Long assetId, Long propertyId);
 
     boolean existsByAsset_IdAndRoomType_Property_EverPublishedTrue(Long id);
 

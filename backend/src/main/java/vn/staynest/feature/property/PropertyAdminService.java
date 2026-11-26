@@ -114,6 +114,9 @@ public class PropertyAdminService {
             if (target == Property.PropertyStatus.ACTIVE && partner.getStatus() != Partner.PartnerStatus.ACTIVE) {
                 throw new ResourceConflictException("Partner phải ACTIVE trước khi duyệt chỗ nghỉ");
             }
+            if (target == Property.PropertyStatus.ACTIVE) {
+                PropertyPhotoRequirements.requireComplete(entityManager, id);
+            }
 
             property.setStatus(target);
             if (target == Property.PropertyStatus.ACTIVE) {

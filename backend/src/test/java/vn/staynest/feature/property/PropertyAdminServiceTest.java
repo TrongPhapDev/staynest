@@ -39,6 +39,10 @@ class PropertyAdminServiceTest {
 
     @BeforeEach void setup() {
         service = new PropertyAdminService(properties, partners, users, security, em);
+        var query = mock(jakarta.persistence.Query.class);
+        lenient().when(em.createNativeQuery(anyString())).thenReturn(query);
+        lenient().when(query.setParameter(anyString(), any())).thenReturn(query);
+        lenient().when(query.getSingleResult()).thenReturn(5L, 1L, 0L);
     }
 
     User admin() {

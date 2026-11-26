@@ -207,7 +207,7 @@ INSERT INTO booking_policy_snapshots (
     id, booking_id, cancellation_policy_id, policy_name, free_cancel_before_hours,
     free_cancel_deadline_at, penalty_percent, is_refundable, created_at
 ) VALUES (
-    {snapshot_counter}, {b_id}, 1, '[DEMO] Linh hoạt — miễn phí trước 24 giờ', 24,
+    {snapshot_counter}, {b_id}, 1, 'Linh hoạt — miễn phí trước 24 giờ', 24,
     '{free_cancel_deadline}', 50.00, b'1', '{created_str}'
 );
 """)

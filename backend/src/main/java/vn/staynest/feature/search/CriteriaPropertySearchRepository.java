@@ -80,16 +80,31 @@ public class CriteriaPropertySearchRepository {
                         .setFirstResult(Math.toIntExact((long) criteria.page() * criteria.size()))
                         .setMaxResults(criteria.size())
                         .getResultList();
+        java.util.List<Long> propertyIds = rows.stream().map(r -> r.get("id", Long.class)).toList();
+        java.util.Map<Long, String> latestReviews = new java.util.HashMap<>();
+        if (!propertyIds.isEmpty()) {
+            java.util.List<Object[]> reviewRows = em.createQuery(
+                "SELECT r.property.id, r.comment FROM Review r WHERE r.property.id IN :ids ORDER BY r.createdAt DESC",
+                Object[].class)
+                .setParameter("ids", propertyIds)
+                .getResultList();
+            for (Object[] r : reviewRows) {
+                Long pid = (Long) r[0];
+                String comment = (String) r[1];
+                latestReviews.putIfAbsent(pid, comment);
+            }
+        }
         return ResultPageDTO.of(
-                rows.stream().map(row -> response(row, criteria)).toList(),
+                rows.stream().map(row -> response(row, criteria, latestReviews)).toList(),
                 criteria.page(),
                 criteria.size(),
                 count);
     }
 
-    private PropertySearchResponse response(Tuple row, SearchCriteria criteria) {
+    private PropertySearchResponse response(Tuple row, SearchCriteria criteria, java.util.Map<Long, String> latestReviews) {
+        Long propertyId = row.get("id", Long.class);
         return new PropertySearchResponse(
-                row.get("id", Long.class),
+                propertyId,
                 row.get("name", String.class),
                 row.get("primaryImageUrl", String.class),
                 row.get("starRating", Byte.class),
@@ -105,7 +120,8 @@ public class CriteriaPropertySearchRepository {
                 row.get("totalPrice", BigDecimal.class).setScale(0),
                 "VND",
                 row.get("minimum", Integer.class),
-                Boolean.TRUE.equals(row.get("primaryImageAi", Boolean.class)));
+                Boolean.TRUE.equals(row.get("primaryImageAi", Boolean.class)),
+                latestReviews.get(propertyId));
     }
 
     private record Scope(

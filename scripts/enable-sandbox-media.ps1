@@ -1,4 +1,4 @@
-param([string]$WeedPath = '', [string]$RunDirectory = '')
+param([string]$WeedPath = '', [string]$RunDirectory = '', [switch]$SeedDemoAlbums)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
 if (!$RunDirectory) { $RunDirectory = (Get-Content -LiteralPath (Join-Path $root 'target/sandbox-verification-current.txt') -Raw).Trim() }
@@ -50,7 +50,8 @@ try {
     $values=@{SPRING_DATASOURCE_URL="jdbc:mysql://127.0.0.1:$($manifest.dbPort)/staynest_sandbox_verify?allowPublicKeyRetrieval=true&useSSL=false&connectionTimeZone=UTC";SPRING_DATASOURCE_USERNAME='root';SPRING_DATASOURCE_PASSWORD='';APP_MEDIA_ENDPOINT='http://127.0.0.1:18333';APP_MEDIA_ACCESS_KEY=$credentials.access;APP_MEDIA_SECRET_KEY=$credentials.secret;APP_MEDIA_BUCKET='staynest-images';APP_PAYMENT_VNPAY_ENABLED='true';APP_PAYMENT_VNPAY_TERMINAL=$merchant.VNPAY_TERMINAL;APP_PAYMENT_VNPAY_SECRET=$merchant.VNPAY_SECRET;APP_PAYMENT_VNPAY_RETURN_URL="$($manifest.frontendUrl)/payment/return"}
     foreach ($key in $values.Keys) { $saved[$key]=[Environment]::GetEnvironmentVariable($key,'Process'); [Environment]::SetEnvironmentVariable($key,$values[$key],'Process') }
     if ($backendProcess) {Stop-Process -Id $owned[0].id}
-    $backend = Start-Process 'C:\Program Files\Java\jdk-25.0.4\bin\java.exe' -WindowStyle Hidden -WorkingDirectory (Join-Path $root 'backend') -ArgumentList @('-jar',$jar,'--server.port=18080','--server.address=127.0.0.1','--spring.profiles.active=dev,migrations','--spring.jpa.show-sql=false','--app.media.seed=true','--app.media.seed-site-only=true','--app.booking.expiry.enabled=true') -PassThru -RedirectStandardOutput "$run/backend-media.log" -RedirectStandardError "$run/backend-media.err"
+    $siteOnly = (-not $SeedDemoAlbums).ToString().ToLowerInvariant()
+    $backend = Start-Process 'C:\Program Files\Java\jdk-25.0.4\bin\java.exe' -WindowStyle Hidden -WorkingDirectory (Join-Path $root 'backend') -ArgumentList @('-jar',$jar,'--server.port=18080','--server.address=127.0.0.1','--spring.profiles.active=dev,migrations','--spring.jpa.show-sql=false','--app.media.seed=true',"--app.media.seed-site-only=$siteOnly",'--app.booking.expiry.enabled=true') -PassThru -RedirectStandardOutput "$run/backend-media.log" -RedirectStandardError "$run/backend-media.err"
     $manifest.processes = @($manifest.processes | Where-Object match -NE $jar) + @{id=$backend.Id;match=$jar}
     $manifest | Add-Member -NotePropertyName mediaEndpoint -NotePropertyValue 'http://127.0.0.1:18333' -Force
     $manifest | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $manifestPath
