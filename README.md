@@ -57,20 +57,47 @@ StayNest is organized into **three isolated role portals** (each with its own se
 
 ## Screenshots
 
+### Guest Booking Experience
+
 <table>
   <tr>
     <td width="50%">
-      <strong>Partner Portal — Overview Dashboard</strong><br/>
+      <strong>Home &amp; Vietnam Destination Discovery</strong><br/>
+      <img src="docs/public/screenshots/guest-home.png" alt="StayNest Guest Home Page" />
+    </td>
+    <td width="50%">
+      <strong>Search Results &amp; Live Filters</strong><br/>
+      <img src="docs/public/screenshots/guest-search.png" alt="StayNest Guest Search Results" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Property Detail, Gallery &amp; Reviews</strong><br/>
+      <img src="docs/public/screenshots/guest-property.png" alt="StayNest Property Detail Page" />
+    </td>
+    <td width="50%">
+      <strong>Checkout, Promo Code Quote &amp; Policy Snapshot</strong><br/>
+      <img src="docs/public/screenshots/guest-checkout.png" alt="StayNest Guest Checkout Page" />
+    </td>
+  </tr>
+</table>
+
+### Partner Portal
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Partner Overview Dashboard</strong><br/>
       <img src="frontend/public/images/partner-hub/overview.png" alt="StayNest Partner Portal Overview" />
     </td>
     <td width="50%">
-      <strong>Partner Portal — 3-Column Rates &amp; Availability</strong><br/>
+      <strong>3-Column Rates &amp; Availability Calendar</strong><br/>
       <img src="frontend/public/images/partner-hub/inventory.png" alt="StayNest Rates and Availability Calendar" />
     </td>
   </tr>
   <tr>
     <td colspan="2" align="center">
-      <strong>Partner Portal — Performance Analytics &amp; Guest Reviews</strong><br/>
+      <strong>Performance Analytics &amp; Guest Reviews</strong><br/>
       <img src="frontend/public/images/partner-hub/performance.png" alt="StayNest Performance Analytics" width="85%" />
     </td>
   </tr>
