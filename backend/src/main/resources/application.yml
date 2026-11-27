@@ -46,6 +46,11 @@ jwt:
   refresh-token-expiration: 259200000 # 3 days (in ms)
 
 app:
+  security:
+    rate-limit:
+      enabled: ${RATE_LIMIT_ENABLED:true}
+      auth-per-minute: ${RATE_LIMIT_AUTH_PER_MIN:15}
+      booking-per-minute: ${RATE_LIMIT_BOOKING_PER_MIN:20}
   payment:
     vnpay:
       enabled: ${VNPAY_ENABLED:false}
@@ -72,3 +77,12 @@ app:
       - avatars
       - properties
       - rooms
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

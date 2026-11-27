@@ -5,7 +5,7 @@ services:
     dockerfilePath: ./backend/Dockerfile
     dockerContext: ./backend
     plan: free
-    healthCheckPath: /api/v1/public/amenities
+    healthCheckPath: /actuator/health
     envVars:
       - key: SPRING_DATASOURCE_URL
         sync: false # e.g. jdbc:mysql://<host>:<port>/<db>?useSSL=true&serverTimezone=UTC

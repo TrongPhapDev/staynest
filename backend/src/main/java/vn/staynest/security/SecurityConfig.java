@@ -77,7 +77,10 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http,
-            @org.springframework.beans.factory.annotation.Value("${app.security.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:13006}") String allowedOrigins) throws Exception {
+            @org.springframework.beans.factory.annotation.Value("${app.security.allowed-origins:http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:13006}") String allowedOrigins,
+            @org.springframework.beans.factory.annotation.Value("${app.security.rate-limit.enabled:false}") boolean rateLimitEnabled,
+            @org.springframework.beans.factory.annotation.Value("${app.security.rate-limit.auth-per-minute:15}") int authLimit,
+            @org.springframework.beans.factory.annotation.Value("${app.security.rate-limit.booking-per-minute:20}") int bookingLimit) throws Exception {
         var origins = configuredOrigins(allowedOrigins);
         AuthenticationEntryPoint unauthorized = (request, response, ex) -> {
             response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
@@ -93,6 +96,8 @@ public class SecurityConfig {
                         .accessDeniedHandler(forbidden))
 
                 .csrf(csrf -> csrf.disable())
+                .addFilterBefore(new RequestIdFilter(), org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new ApiRateLimitFilter(rateLimitEnabled, authLimit, bookingLimit, jsonMapper, java.time.Clock.systemUTC()), org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(new AuthOriginFilter(origins, jsonMapper), org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class)
 
                 .authorizeHttpRequests(this::authorizeRequests)
@@ -126,7 +131,8 @@ public class SecurityConfig {
         var config = new org.springframework.web.cors.CorsConfiguration();
         config.setAllowedOrigins(java.util.List.copyOf(configuredOrigins(origins)));
         config.setAllowedMethods(java.util.List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(java.util.List.of("Authorization", "Content-Type", "Idempotency-Key"));
+        config.setAllowedHeaders(java.util.List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Request-Id"));
+        config.setExposedHeaders(java.util.List.of("X-Request-Id", "Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
         var source = new org.springframework.web.cors.UrlBasedCorsConfigurationSource();
@@ -148,6 +154,7 @@ public class SecurityConfig {
             .requestMatchers(HttpMethod.GET, ApiPaths.PUBLIC_READ).permitAll()
             .requestMatchers(HttpMethod.GET, ApiPaths.MEDIA_BINARY, ApiPaths.VNPAY_IPN).permitAll()
             .requestMatchers(ApiPaths.API_DOCUMENTATION).permitAll()
+            .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
             .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
             .anyRequest().denyAll();
     }

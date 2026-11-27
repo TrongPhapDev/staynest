@@ -21,6 +21,9 @@ jwt:
   refresh-token-expiration: 259200000
 
 app:
+  security:
+    rate-limit:
+      enabled: false
   payment:
     refund:
       enabled: false
