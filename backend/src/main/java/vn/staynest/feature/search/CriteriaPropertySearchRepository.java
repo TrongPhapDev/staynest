@@ -83,13 +83,16 @@ public class CriteriaPropertySearchRepository {
         java.util.List<Long> propertyIds = rows.stream().map(r -> r.get("id", Long.class)).toList();
         java.util.Map<Long, String> latestReviews = new java.util.HashMap<>();
         if (!propertyIds.isEmpty()) {
-            java.util.List<Object[]> reviewRows = em.createQuery(
-                "SELECT r.property.id, r.comment FROM Review r WHERE r.property.id IN :ids ORDER BY r.createdAt DESC",
-                Object[].class)
+            @SuppressWarnings("unchecked")
+            java.util.List<Object[]> reviewRows = em.createNativeQuery(
+                "SELECT property_id, comment FROM (" +
+                "SELECT property_id, comment, ROW_NUMBER() OVER (PARTITION BY property_id ORDER BY created_at DESC, id DESC) AS rn " +
+                "FROM reviews WHERE property_id IN (:ids) AND comment IS NOT NULL AND TRIM(comment) <> ''" +
+                ") t WHERE rn = 1")
                 .setParameter("ids", propertyIds)
                 .getResultList();
             for (Object[] r : reviewRows) {
-                Long pid = (Long) r[0];
+                Long pid = ((Number) r[0]).longValue();
                 String comment = (String) r[1];
                 latestReviews.putIfAbsent(pid, comment);
             }

@@ -6,7 +6,10 @@ spring:
     username: root
     password: sapassword
     driver-class-name: com.mysql.cj.jdbc.Driver
+  flyway:
+    enabled: false
   jpa:
+    open-in-view: false
     hibernate:
       ddl-auto: create-drop
     show-sql: true
