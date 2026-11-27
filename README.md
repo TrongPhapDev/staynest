@@ -17,6 +17,14 @@ A modern accommodation booking platform built with **Java 25 + Spring Boot 4** a
 </p>
 
 <p>
+  <a href="https://staynest-mocha.vercel.app"><strong>🌐 Live Demo (Vercel)</strong></a> ·
+  <a href="https://staynest-mocha.vercel.app/partner"><strong>🏨 Partner Portal</strong></a> ·
+  <a href="https://staynest-backend-nyuu.onrender.com/swagger-ui/index.html"><strong>📘 Swagger API</strong></a> ·
+  <a href="https://staynest-backend-nyuu.onrender.com/actuator/health"><strong>💚 Health</strong></a>
+</p>
+
+<p>
+  <a href="#live-demo--accounts">Live Demo</a> ·
   <a href="#key-features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#system-architecture">Architecture</a> ·
@@ -28,6 +36,19 @@ A modern accommodation booking platform built with **Java 25 + Spring Boot 4** a
 </p>
 
 </div>
+
+---
+
+## Live Demo & Accounts
+
+StayNest is deployed live using **Vercel** (Next.js Frontend), **Render** (Docker Java 25 Backend via [render.yaml](render.yaml)), **Aiven Free MySQL 8** (Cloud Database), and **UptimeRobot** (`/actuator/health` keep-alive):
+
+| Portal | Live URL | Demo Account | Password |
+|---|---|---|---|
+| **Guest Portal** | [staynest-mocha.vercel.app](https://staynest-mocha.vercel.app) | `demo.guest@example.test` | `DemoPass123!` |
+| **Partner Portal** | [staynest-mocha.vercel.app/partner](https://staynest-mocha.vercel.app/partner) | `demo.host@example.test` | `DemoPass123!` |
+| **Backend Swagger UI** | [staynest-backend-nyuu.onrender.com/swagger-ui/index.html](https://staynest-backend-nyuu.onrender.com/swagger-ui/index.html) | — | — |
+| **Backend Health** | [staynest-backend-nyuu.onrender.com/actuator/health](https://staynest-backend-nyuu.onrender.com/actuator/health) | Public (`{"status":"UP"}`) | — |
 
 ---
 
@@ -138,11 +159,12 @@ flowchart LR
 ```
 
 ### Engineering Highlights
-- **Concurrency-Safe Inventory & Bookings:** Pessimistic/transactional room locking on booking creation, 15-minute `PENDING` hold expiry, and optimistic version checks (`expectedVersion`) on Partner availability updates.
-- **Idempotency by Design:** `Idempotency-Key` support across booking creation, payment initiation, and cancellation to prevent duplicate orders or double stock releases.
+- **Concurrency-Safe Inventory & Bookings:** Deterministic `PESSIMISTIC_WRITE` lock ordering on booking creation, 15-minute `PENDING` hold expiry, `@Version` optimistic locking on Partner availability updates, and DB-level invariants (`active_booking_id` generated-column partial unique index + composite FK proving payment-to-booking ownership).
+- **Idempotency by Design:** `Idempotency-Key` + SHA-256 `request_hash` across booking creation, payment initiation, and cancellation to prevent duplicate orders or double stock releases.
 - **Immutable Booking Snapshots:** Nightly room rates and cancellation policy rules are snapshotted onto each booking at creation time so later Partner edits never alter confirmed guest orders.
-- **Financial Precision:** All monetary values use `BigDecimal` in whole VND; stay dates follow `Asia/Ho_Chi_Minh` while technical timestamps are stored in UTC.
-- **Strict Portal Isolation:** Separate auth endpoints (`/api/v1/auth/{guest|partner|admin}/*`) and cookies prevent cross-portal session leakage.
+- **Database Governance & Query Optimization:** Versioned **Flyway** migrations (`V1` baseline + `V2` 7 composite performance indexes) with Hibernate `ddl-auto: validate`, `open-in-view: false`, tuned **HikariCP** pooling, batched `IN` queries eliminating N+1 bottlenecks, and MySQL 8 `ROW_NUMBER()` window functions for bounded review previews.
+- **Production Hardening & Observability:** **Spring Boot Actuator** (`/actuator/health`), `X-Request-Id` SLF4J MDC correlation tracing across Vercel → Render → MySQL, and IP-based **API Rate Limiting** (`429 Too Many Requests` + `Retry-After`) protecting `/auth/*/login`, `/auth/guest/register`, and `/guest/bookings`.
+- **Financial Precision & Portal Isolation:** All monetary values use `BigDecimal` in whole VND (`Asia/Ho_Chi_Minh` stay dates, UTC timestamps), with 3 strictly isolated role portals (`/api/v1/auth/{guest|partner|admin}/*`) and refresh token family rotation.
 
 ### Repository Structure
 
@@ -173,12 +195,12 @@ staynest/
 
 | Layer | Technologies |
 |---|---|
-| **Backend** | Java 25, Spring Boot 4.0.2, Spring MVC, Spring Security, OAuth2 Resource Server (JWT HS256), Spring Data JPA, Hibernate, Jakarta Validation, Springdoc OpenAPI |
+| **Backend** | Java 25, Spring Boot 4.0.2, Spring MVC, Spring Security, OAuth2 Resource Server (JWT HS256), Spring Data JPA, Hibernate, Flyway, Spring Boot Actuator, Jakarta Validation, Springdoc OpenAPI |
 | **Frontend** | Next.js 16.4 (App Router), React 19, TypeScript 5.9, Pure CSS & CSS Modules |
-| **Database & Storage** | MySQL 8.4, SeaweedFS (S3-compatible object storage for uploaded media) |
+| **Database & Storage** | MySQL 8.4 (Aiven Cloud / Docker), HikariCP, SeaweedFS / S3-compatible `ObjectStorage` (Cloudflare R2 ready) |
 | **Payments** | VNPAY Sandbox (payment initiation, resume, return & IPN callback verification) |
 | **Testing & QA** | JUnit 5, Mockito, Spring MockMvc, Playwright, TypeScript strict checks, ESLint (`--max-warnings=0`) |
-| **DevOps** | Docker, Docker Compose, Maven Wrapper, GitHub Actions CI |
+| **Cloud & DevOps** | Vercel (Frontend), Render (Docker Backend Blueprint `render.yaml`), Aiven MySQL, UptimeRobot, Docker Compose, GitHub Actions CI |
 
 ---
 
